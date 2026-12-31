@@ -67,6 +67,8 @@ export default function Players() {
       </ol>
       <p className="note">The number on each shirt is career {main}.</p>
 
+      <p className="note">Also: <a href={link("winners")}>match winners</a>, <a href={link("stages")}>powerplay and death-over specialists</a> and <a href={link("partnerships")}>partnerships</a>.</p>
+
       <h2>Find any player</h2>
       <div className="controls">
         <input type="search" aria-label="Search by name or team" placeholder="Search by name or team" value={search} onChange={(e) => { setSearch(e.target.value); setShown(PAGE); }} />

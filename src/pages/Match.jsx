@@ -2,6 +2,9 @@ import { useMemo } from "react";
 import { GAMES, result } from "../games";
 import { useCards } from "../load";
 import { PlayerLink } from "../parts/Bits";
+import WhatIf from "../parts/WhatIf";
+import { signed } from "../impact";
+import { fullName } from "../names";
 import { ChanceChart, Worm } from "../parts/MatchCharts";
 import { link, useTitle } from "../route";
 import { shortDate, teamColors } from "../teams";
@@ -63,6 +66,19 @@ function Turning({ line, teams }) {
   );
 }
 
+function Best({ rows, people }) {
+  const most = rows[0][1] + rows[0][2];
+  return (
+    <section>
+      <h2>Who won it</h2>
+      <ol className="record-list wide">{rows.slice(0, 5).filter((r) => r[1] + r[2] > 0).map(([p, bat, bowl]) => (
+        <li key={p}><b>{signed(bat + bowl)}</b><span><a href={link("players", people[p])}>{fullName(people[p])}</a><span className="lane thin"><i style={{ width: `${(100 * (bat + bowl)) / most}%`, background: "#ead6a3" }} /></span><small>{[Math.round(bat) && `${signed(bat)} batting`, Math.round(bowl) && `${signed(bowl)} bowling`].filter(Boolean).join(", ")}</small></span></li>
+      ))}</ol>
+      <p className="note">Points of win chance each player added to their own side, ball by ball. <a href={link("winners")}>How this works, and the best ever</a>.</p>
+    </section>
+  );
+}
+
 export default function Match({ id }) {
   const m = GAMES.find((g) => g.id === id);
   const file = useCards(m?.season);
@@ -84,6 +100,8 @@ export default function Match({ id }) {
       {card?.level && line.length > 2 && <>
         <section><h2>Who was winning, ball by ball</h2><ChanceChart line={line} teams={teams} /></section>
         <Turning line={line} teams={teams} />
+        {card.impact.length > 0 && <Best rows={card.impact} people={file.people} />}
+        <WhatIf card={card} people={file.people} line={line} />
       </>}
       {card && !card.level && <p className="note">There is no win chance for this match because rain changed it or it was not finished.</p>}
       {line.length > 2 && <section><h2>Run by run</h2><Worm line={line} teams={teams} /></section>}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { fullName } from "../names";
 import { usePlayer } from "../load";
+import { alikeText, signed } from "../impact";
 import { Meter, SeasonBars } from "../parts/Bars";
 import Shirt from "../parts/Shirt";
 import { link, useTitle } from "../route";
@@ -77,7 +78,7 @@ function Profile({ p }) {
                 const rate = batting ? per(x[0], x[1], 100) : per(x[0], x[1], 6);
                 return <Meter key={i} label={PHASES[i]} value={Number(rate) || 0} max={Math.max(...phases.map((y) => (y[1] ? ((batting ? 100 : 6) * y[0]) / y[1] : 0)))} color={c.seat} text={batting ? `${rate}` : `${rate} an over, ${x[2]} wkts`} />;
               })}
-              {batting && <p className="note">Strike rate: runs per 100 balls.</p>}
+              <Usual rows={phases} usual={p.usual?.[batting ? "bat" : "bowl"]} batting={batting} />
             </section>
             {batting && outs.length > 0 && <section>
               <h2>How they get out</h2>
@@ -86,6 +87,9 @@ function Profile({ p }) {
             {!batting && best.length > 0 && <Best rows={best} title="Best bowling" />}
           </div>
           {batting && best.length > 0 && <Best rows={best} title="Best innings" />}
+          {p.impact && <Impact p={p} color={c.seat} />}
+          {p.alike?.[batting ? "bat" : "bowl"] && <Alike rows={p.alike[batting ? "bat" : "bowl"]} kind={batting ? "bat" : "bowl"} name={fullName(name)} />}
+          {batting && p.partners.length > 0 && <section><h2>Favourite partners</h2>{p.partners.map(([other, runs, , times, best]) => <Meter key={other} label={<a href={link("players", other)}>{fullName(other)}</a>} value={runs} max={p.partners[0][1]} color={c.seat} text={`${num(runs)} in ${times}, best ${best}`} />)}<p className="note">Runs together, times together and their best stand. <a href={link("partnerships")}>The biggest partnerships ever</a>.</p></section>}
           <Rivals p={p} batting={batting} color={c.seat} />
           <section>
             <h2>Against each team</h2>
@@ -102,6 +106,38 @@ function Profile({ p }) {
         </>}
       </div>
     </>
+  );
+}
+
+function Usual({ rows, usual, batting }) {
+  if (!usual) return null;
+  const words = ["the powerplay", "the middle overs", "the last five overs"];
+  const gaps = rows.map((r, i) => ({ i, balls: r[1], by: batting ? r[0] - usual[i] : usual[i] - r[0] })).filter((g) => g.balls >= 60);
+  if (!gaps.length) return <p className="note">{batting ? "Strike rate: runs per 100 balls." : "Runs an over."}</p>;
+  const best = gaps.reduce((a, b) => (b.by > a.by ? b : a));
+  return <p className="note">{batting ? "Strike rate: runs per 100 balls. " : ""}{best.by > 0 ? `Best in ${words[best.i]}: ${best.by} ${batting ? "more runs than usual" : "runs saved"} from ${best.balls} balls.` : `${batting ? "Scored slower" : "Went for more"} than usual at every stage.`} <a href={link("stages")}>Compare all specialists</a>.</p>;
+}
+
+function Impact({ p, color }) {
+  const { wins, bat, bowl, rank, of, best, seasons } = p.impact;
+  const most = Math.max(...seasons.map((s) => Math.abs(s[1])), 0.1);
+  return (
+    <section>
+      <h2>Winning matches</h2>
+      <p className="lead"><strong>{signed(wins, 1)} extra wins</strong>, ranked {rank} of {of}. That is {signed(bat, 1)} with the bat and {signed(bowl, 1)} with the ball. <a href={link("winners")}>What this means</a>.</p>
+      <ol className="swing" aria-label="Extra wins each season">{seasons.map(([y, v]) => <li key={y} title={`${y}: ${signed(v, 2)}`}><span><i className={v < 0 ? "down" : ""} style={{ height: `${(50 * Math.abs(v)) / most}%`, background: v < 0 ? "#7b9789" : color }} /></span><small>{String(y).slice(2)}</small></li>)}</ol>
+      {best.length > 0 && <p className="note">Biggest single matches: {best.slice(0, 3).map(([v, , other, id, , date], i) => <span key={id}>{i ? ", " : ""}<a href={link("matches", id)}>+{v} against {other}, {shortDate(date)}</a></span>)}.</p>}
+    </section>
+  );
+}
+
+function Alike({ rows, kind, name }) {
+  return (
+    <section>
+      <h2>Who plays most like {name}?</h2>
+      <ol className="best-list alike">{rows.map(([other, share]) => <li key={other}><a href={link("players", other)}><b>{fullName(other)}</b></a><span>{alikeText(kind, share)}</span></li>)}</ol>
+      <p className="note">Closest first, by when they {kind === "bat" ? "bat, how fast they score, how they score and how long they last" : "bowl, what they go for and how they take wickets"}, compared with others in the same seasons. It is about style, not how good they are.</p>
+    </section>
   );
 }
 

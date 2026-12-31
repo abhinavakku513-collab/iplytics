@@ -33,7 +33,7 @@ export default function Season({ slug }) {
             <thead><tr><th>Team</th><th className="n">Played</th><th className="n">Won</th><th className="n">Lost</th><th className="n">No result</th><th className="n">Points</th><th className="n">Net run rate</th></tr></thead>
             <tbody>{table.map(([t, p, w, l, n, pts, rate], i) => <tr key={t} className={i === 3 ? "cut" : undefined}><th scope="row"><TeamTag name={t} /></th><td className="n">{p}</td><td className="n">{w}</td><td className="n">{l}</td><td className="n">{n}</td><td className="n on">{pts}</td><td className="n">{rate > 0 ? "+" : ""}{rate.toFixed(3)}</td></tr>)}</tbody>
           </table></div>
-          <p className="note">The line marks the top four.{washed && " Matches washed out without a ball are counted as one point each."}{rain && " Net run rates can differ slightly from the official ones, because rain shortened some matches."}</p>
+          <p className="note"><a href={link("playoffs", s.season)}>Follow the playoff race day by day</a>. The line marks the top four.{washed && " Matches washed out without a ball are counted as one point each."}{rain && " Net run rates can differ slightly from the official ones, because rain shortened some matches."}</p>
         </section>
         <div className="two">
           {[["Most runs", bat, "runs"], ["Most wickets", bowl, "wickets"]].map(([title, rows, key]) => (

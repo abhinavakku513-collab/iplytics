@@ -11,7 +11,7 @@ export const link = (...parts) => `${HASH ? "#" : ""}/${parts.map(slug).join("/"
 export const bySlug = (names, s) => names.find((n) => slug(n) === s);
 export const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const read = () => (HASH ? window.location.hash.slice(1) : window.location.pathname).replace(/^\/|\/$/g, "").split("/");
+export const read = () => (HASH ? window.location.hash.slice(1) : window.location.pathname).replace(/^\/|\/$/g, "").split("/");
 
 export function go(to) {
   if (HASH) window.location.hash = to;

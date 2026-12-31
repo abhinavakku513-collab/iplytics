@@ -1,1 +1,8 @@
-{ "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }] }
+{
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/duels/:batter", "destination": "/duels/index.html" },
+    { "source": "/duels/:batter/:bowler", "destination": "/duels/index.html" },
+    { "source": "/playoffs/:season", "destination": "/playoffs/index.html" }
+  ]
+}
