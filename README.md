@@ -12,6 +12,12 @@ IPL statistics and predictions from every match since 2008, updated automaticall
 - **Teams, players and grounds:** a page for each, with records and results
 - **Batter v bowler:** every ball between any two players
 - **Records:** fastest fifties, best bowling, highest totals, closest finishes and more
+- **Match winners:** every ball scored by how much it changed the result, with the greatest escapes and most dramatic matches
+- **What if?** Change any ball of any match and see how it would have ended
+- **Has anyone won from here?** Set a score and see every past side in nearly the same position
+- **Playoff race:** each side's chance of the top four, and what it needs, on any day of any season
+- **Specialists and partnerships:** the best in the powerplay and at the death, and the biggest stands
+- **Players with a similar style**, and a **daily quiz**
 - **Predict:** the win chance from any point in a match, a pre-match prediction and title chances
 
 ## How it updates
@@ -41,6 +47,18 @@ It assumes two typical sides. Ratings of the batters and bowlers still to come, 
 
 **Before a match.** Each team has an Elo rating that moves after every result, combined with recent form and the toss. On the same seasons it was right in 50.3% of 362 matches, about as good as a coin flip. The site says so.
 
+## How the other numbers work
+
+**Match winners** (`pipeline/impact.py`). Each ball moves the win chance. The change goes to the batter, and the opposite to the bowler. A run out counts against the player who was out, and byes count for nobody. The official player of the match is in this method's top three 83% of the time. It does not adjust for how good the opponent was. The idea is known as win probability added in baseball, and ESPNcricinfo's Smart Stats has a similar aim.
+
+**Similar players** (`pipeline/style.py`). Each player is described by eight traits, such as when they bat or bowl, dot balls and boundaries, measured against the usual player in the same seasons. The closest players by distance are shown. As a test, each player's matches were split into two halves. From one half, the other half was among the five closest styles for 48% of 146 batters and 32% of 160 bowlers. Picking at random would manage about 3%.
+
+**Playoff race** (`src/playoffs.js`). The rest of the season is played out 4,000 times. Every match is treated as even, because the pre-match model does no better. With no matches left it gives the four sides that really went through in all 19 seasons. The fixtures still to come are not in the data, so during a season opponents are drawn at random.
+
+## Search engines
+
+`npm run build` puts the main facts of every page into its HTML and writes `sitemap.xml` and `robots.txt`. The file `public/google*.html` proves to Google Search Console who owns the site, so keep it.
+
 ## Run it
 
 Requires Node.js 22.12 or newer.
@@ -68,7 +86,7 @@ npm test
 
 Both sets of tests run on every pull request (`.github/workflows/test.yml`) and before new data is saved.
 
-`npm run build` also writes an HTML file for every page (`scripts/pages.mjs`), so shared links show the right title. Set `SITE_URL` if the address is not `https://iplytics.vercel.app`.
+`npm run build` also writes an HTML file for every page (`scripts/pages.mjs`), so search engines and shared links can read it. Set `SITE_URL` if the address is not `https://iplytics.vercel.app`.
 
 ## Player photos
 

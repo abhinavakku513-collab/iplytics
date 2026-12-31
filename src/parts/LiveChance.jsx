@@ -1,4 +1,5 @@
 import { useState } from "react";
+import Precedents from "./Precedents";
 import { battingChance, model } from "../winchance";
 
 const LIMITS = { target: [50, 300], runs: [0, 299], wickets: [0, 9], balls: [0, 119] };
@@ -30,6 +31,7 @@ export default function LiveChance() {
           <span className="lane"><i style={{ width: `${chance}%`, background: "#ead6a3" }} /></span>
         </div>
       </div>
+      <Precedents state={{ innings: s.innings, left, wickets: 10 - s.wickets, runs, target: s.target }} />
       {test && <>
         <h3>How often the favourite went on to win</h3>
         <ul className="stages">{test.stages.map((x) => <li key={x.name}><b>{Math.round(x.accuracy)}%</b><span>{x.name}</span></li>)}</ul>

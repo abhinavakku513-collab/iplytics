@@ -3,7 +3,7 @@ import { data, expect, slug, test } from "./helpers.js";
 const stats = data("stats"), matches = data("matches").rows, names = data("player_names");
 const every = (list, n) => list.filter((_, i) => i % n === 0);
 const groups = {
-  "main pages": ["/", "/seasons", "/teams", "/players", "/duels", "/grounds", "/records", "/predict"],
+  "main pages": ["/", "/seasons", "/teams", "/players", "/duels", "/grounds", "/records", "/predict", "/winners", "/stages", "/partnerships", "/playoffs", "/playoffs/2016", "/quiz"],
   seasons: stats.seasons.map((s) => `/seasons/${s.season}`),
   teams: Object.keys(stats.teams).map((t) => `/teams/${slug(t)}`),
   grounds: Object.keys(data("grounds")).map((g) => `/grounds/${slug(g)}`),

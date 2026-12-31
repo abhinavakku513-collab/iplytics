@@ -1,19 +1,9 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import stats from "./data/stats.json";
 import Home from "./pages/Home";
+import { Match, MORE, PAGES } from "./pages.js";
 import { link, useRoute, useTitle } from "./route";
 import { shortDate } from "./teams";
-
-const PAGES = {
-  seasons: ["Seasons", lazy(() => import("./pages/Seasons")), lazy(() => import("./pages/Season"))],
-  teams: ["Teams", lazy(() => import("./pages/Teams")), lazy(() => import("./pages/Team"))],
-  players: ["Players", lazy(() => import("./pages/Players")), lazy(() => import("./pages/Player"))],
-  duels: ["Batter v bowler", lazy(() => import("./pages/Duels"))],
-  grounds: ["Grounds", lazy(() => import("./pages/Grounds")), lazy(() => import("./pages/Ground"))],
-  records: ["Records", lazy(() => import("./pages/Records"))],
-  predict: ["Predict", lazy(() => import("./pages/Predict"))],
-};
-const Match = lazy(() => import("./pages/Match"));
 
 function Missing() {
   useTitle("Page not found");
@@ -22,9 +12,9 @@ function Missing() {
 
 function Page({ route: [page, name, other] }) {
   if (!page) return <Home />;
-  if (page === "matches" && name) return <Match key={name} id={name} />;
+  if (page === "matches" && name) { const One = Match.now ?? Match; return <One key={name} id={name} />; }
   if (!PAGES[page]) return <Missing />;
-  const [, List, One] = PAGES[page];
+  const [List, One] = PAGES[page].slice(1).map((p) => p.now ?? p);
   return name && One ? <One key={name} slug={name} /> : <List first={name} second={other} />;
 }
 
@@ -38,13 +28,14 @@ export default function App() {
       <header className="top">
         <a className="brand" href={link("")}><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="26" height="26" />IPLytics</a>
         <nav aria-label="Main" ref={nav}>
-          {Object.entries(PAGES).map(([path, [label]]) => <a key={path} href={link(path)} aria-current={route[0] === path ? "page" : undefined}>{label}</a>)}
+          {Object.entries(PAGES).filter(([, [label]]) => label).map(([path, [label]]) => <a key={path} href={link(path)} aria-current={route[0] === path ? "page" : undefined}>{label}</a>)}
         </nav>
       </header>
       <main>
         <Suspense fallback={<p className="wrap loading">Loading the scorebook</p>}><Page route={route} /></Suspense>
       </main>
       <footer className="wrap foot">
+        <nav aria-label="More pages">{MORE.map(([path, label]) => <a key={path} href={link(path)}>{label}</a>)}</nav>
         <p>Data up to {shortDate(stats.meta.last_match)}, last checked {shortDate(stats.meta.checked)}. New matches are added automatically.</p>
         <p>Contains information from <a href="https://cricsheet.org">Cricsheet</a>, made available under the <a href="https://opendatacommons.org/licenses/by/1-0/">ODC Attribution License</a>. An independent student project, not connected with the BCCI or the IPL.</p>
       </footer>

@@ -34,3 +34,16 @@ def test_known_points_tables():
     assert table["Sunrisers Hyderabad"] == (17, 0.414)
     assert table["Rajasthan Royals"] == (17, 0.273)
     assert seasons["2025"]["table"][0][0] == "Punjab Kings" and seasons["2025"]["table"][0][5] == 19
+
+
+def test_known_partnerships():
+    p = json.loads((DATA / "partnerships.json").read_text(encoding="utf-8"))
+    first = dict(zip(p["columns"], p["rows"][0]))
+    assert (first["a"], first["b"], first["runs"], first["date"]) == ("V Kohli", "AB de Villiers", 229, "2016-05-14")
+    assert any(r[2] == 210 and r[5] and {r[0], r[1]} == {"Q de Kock", "KL Rahul"} for r in p["rows"])
+
+
+def test_greatest_escape_is_in_the_list():
+    """Kolkata needed 28 from the last five balls on 9 April 2023, and Rinku Singh hit five sixes."""
+    escapes = json.loads((DATA / "impact.json").read_text(encoding="utf-8"))["comebacks"]
+    assert any(r[1] == "Kolkata Knight Riders" and r[-1] == "2023-04-09" for r in escapes[:5])

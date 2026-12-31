@@ -13,7 +13,7 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import checks, details, model, parse, scorecards, stats, winchance
+from . import checks, details, impact, model, parse, scorecards, stats, style, winchance
 from .slug import SHARDS, shard, slug
 
 URL = "https://cricsheet.org/downloads/ipl_json.zip"
@@ -47,15 +47,28 @@ def save_pages(out, matches, new_stats, new_players):
     """Everything behind the match, player, team, season, ground and record pages."""
     finished = [s["season"] for s in new_stats["seasons"] if s["champion"]]
     chance, levels = winchance.build(matches, finished)
+    names = stats.latest_names(matches)
     save(out / "winchance.json", chance)
     save(out / "matches.json", details.match_list(matches))
     save(out / "team_details.json", details.team_details(matches))
     save(out / "seasons.json", scorecards.seasons(matches, new_stats))
     save(out / "grounds.json", scorecards.grounds(matches))
     save(out / "records.json", scorecards.records(matches))
+    winners, in_match, impact_pages = impact.build(matches, levels, chance)
+    save(out / "impact.json", winners)
+    save(out / "league.json", scorecards.league(matches))
+    save(out / "tracks.json", scorecards.tracks(matches))
+    figures = style.stages(matches)
+    save(out / "stages.json", style.stage_lists(matches, figures))
+    together, partners = style.partnerships(matches)
+    save(out / "partnerships.json", together)
+    alike = {"traits": style.TRAITS, "test": style.recognised(matches)}
+    save(out / "alike.json", alike)
+    closest = style.similar(matches)
+    usual = {kind: {names.get(p, p): rows for p, rows in people.items()} for kind, people in figures.items()}
 
     (out / "cards").mkdir(exist_ok=True)
-    for season, cards in scorecards.season_cards(matches, levels).items():
+    for season, cards in scorecards.season_cards(matches, levels, in_match).items():
         save(out / "cards" / f"{season}.json", cards)
 
     # Players are split over several small files, so opening one page does not load everyone.
@@ -70,6 +83,10 @@ def save_pages(out, matches, new_stats, new_players):
         page["bat"], page["bowl"] = career["batting"].get(name), career["bowling"].get(name)
         page["faced"] = sorted(([b, *n] for b, n in faced.get(name, {}).items()), key=lambda r: (-r[2], r[0]))
         page["top_victims"] = sorted(bowled.get(name, []), key=lambda r: (-r[3], r[1], r[0]))[:6]
+        page["impact"], page["partners"] = impact_pages.get(name), partners.get(name, [])
+        page["alike"] = {kind: people[name] for kind, people in closest.items() if name in people}
+        # Runs an ordinary player would have made, or let go, from the same balls in the same seasons.
+        page["usual"] = {kind: [r[3] for r in people[name]] for kind, people in usual.items() if name in people}
         shards[shard(name)][slug(name)] = {"name": name, **page}
     (out / "players").mkdir(exist_ok=True)
     for n, pages_here in enumerate(shards):
@@ -102,7 +119,7 @@ def run(zip_path, out=OUT, today=None):
     checked = old["meta"]["checked"] if old else None
     unchanged = old and {k: v for k, v in old["meta"].items() if k not in ("checked", "code")} == new_stats["meta"] and \
         {k: v for k, v in old.items() if k != "meta"} == {k: v for k, v in json.loads(json.dumps(new_stats)).items() if k != "meta"}
-    complete = all((out / f"{n}.json").exists() for n in ("matches", "winchance", "records", "players/0"))
+    complete = all((out / f"{n}.json").exists() for n in ("matches", "winchance", "records", "impact", "league", "tracks", "stages", "partnerships", "alike", "players/0"))
     complete = complete and bool(old) and old["meta"].get("code") == code_version()
     if unchanged and complete and (today - date.fromisoformat(checked)).days < RECHECK_DAYS:
         print(f"No new matches since {new_stats['meta']['last_match']}.")

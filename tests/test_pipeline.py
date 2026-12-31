@@ -177,3 +177,57 @@ def test_changed_code_rebuilds_the_saved_numbers(tmp_path, monkeypatch):
     monkeypatch.setattr(update, "code_version", lambda: "newer")
     update.run(z, out, date(2026, 1, 3))
     assert json.loads((out / "winchance.json").read_text())["curve"]
+
+
+@pytest.fixture(scope="module")
+def scored(built):
+    from pipeline import winchance
+    ms, *_ = built
+    chance, levels = winchance.build(ms, [2008, 2009, 2010, 2011, 2012])
+    return ms, chance, levels
+
+
+def test_every_change_in_the_win_chance_is_shared_out_once(scored):
+    from pipeline import impact
+    ms, chance, levels = scored
+    lines = impact.chances(ms, levels, chance)
+    for m in ms[:80]:
+        for inn, line in zip(m["innings"], lines[m["id"]]):
+            got = impact.credit(inn, line)
+            assert len(line) == len(inn["track"]) + 1
+            assert sum(b for b, _ in got.values()) == pytest.approx(100 * (line[-1] - line[0]), abs=1e-6)
+            assert sum(b for _, b in got.values()) == pytest.approx(-100 * (line[-1] - line[0]), abs=1e-6)
+
+
+def test_run_outs_and_byes_in_the_win_chance():
+    from pipeline import impact
+    i = one([ball("X", "Y", wickets=[{"kind": "run out", "player_out": "Z"}]), ball("X", "Y", extras={"byes": 4}), ball("X", "Y", extras={"wides": 1})])["innings"][0]
+    got = impact.credit(i, [0.5, 0.4, 0.5, 0.6])
+    assert got["Z"][0] == pytest.approx(-10) and got["X"] == [0, 0] and got["Y"][1] == pytest.approx(-10)
+
+
+def test_partnerships_add_up_to_the_total(built):
+    from pipeline import style
+    ms, *_ = built
+    runs = {}
+    for _, r, _, _, _, team, _, m in style.stands(ms):
+        runs[m["id"], team] = runs.get((m["id"], team), 0) + r
+    assert all(runs[m["id"], i["team"]] == i["runs"] for m in ms for i in m["innings"])
+
+
+def test_stages_agree_with_the_scorecards(built):
+    from pipeline import details, style
+    ms, *_ = built
+    pages, names = details.profiles(ms), stats.latest_names(ms)
+    figures = style.stages(ms)
+    for p, rows in figures["bowl"].items():
+        assert [r[:3] for r in rows] == [list(x) for x in pages[names[p]]["bowl_phase"]]
+    for p, rows in figures["bat"].items():
+        assert [r[:2] for r in rows] == [list(x) for x in pages[names[p]]["bat_phase"]]
+
+
+def test_unfinished_season_leaves_matches_to_play(tmp_path):
+    from pipeline import scorecards
+    ms = parse.read_zip(season_zip(tmp_path / "a.zip", last=2009, last_matches=10, final=False))
+    now = scorecards.league(ms)["2009"]
+    assert not now["over"] and len(now["games"]) == 10 and set(now["washed"]) == {0} and now["each"] >= 14

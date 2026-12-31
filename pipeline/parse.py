@@ -86,6 +86,9 @@ def parse_innings(innings, ids):
         "falls": [],  # wicket number, score, over and ball, player out
         "pairs": {},  # (batter, bowler): runs, balls, outs, fours, sixes, dots
         "fielding": [],  # (player, "catches" | "stumpings")
+        # One entry per ball: the over, then batter, bowler, partner, runs off the bat, runs charged to the bowler,
+        # whether it was faced, whether it was a boundary, and who was out: (player, how, bowler's wicket).
+        "balls": [],
     }
 
     def batter(name):
@@ -119,6 +122,7 @@ def parse_innings(innings, ids):
             pair[5] += faced and runs["batter"] == 0
             bat["dots"] += faced and runs["batter"] == 0
             wickets_before = out["wickets"]
+            gone_now = []
             out["deliveries"] += 1
             phase[0] += runs["total"]
             phase[1] += legal
@@ -155,6 +159,7 @@ def parse_innings(innings, ids):
                 gone["out"], gone["how_out"] = True, wicket["kind"]
                 out["wickets"] += 1
                 credited = wicket["kind"] not in NOT_BOWLERS_WICKET
+                gone_now.append((ids.get(wicket["player_out"], wicket["player_out"]), wicket["kind"], credited))
                 bowl["wickets"] += credited
                 fielders = [ids.get(f["name"], f["name"]) for f in wicket.get("fielders", []) if "name" in f]
                 gone["bowler"] = ids.get(ball["bowler"], ball["bowler"]) if credited else None
@@ -172,6 +177,8 @@ def parse_innings(innings, ids):
                     what = "catches" if wicket["kind"] == "caught" else "stumpings"
                     out["fielding"] += [(ids.get(f["name"], f["name"]), what) for f in wicket.get("fielders", []) if "name" in f]
             out["track"].append((runs["total"], legal, out["wickets"] - wickets_before))
+            out["balls"].append((n, (*(ids.get(ball[k], ball[k]) for k in ("batter", "bowler", "non_striker")), runs["batter"], cost, faced,
+                                     runs["batter"] in (4, 6) and not runs.get("non_boundary"), gone_now)))
         for name, balls in legal_by.items():
             if balls == 6 and len(legal_by) == 1 and not charged[name]:
                 bowler(name)["maidens"] += 1

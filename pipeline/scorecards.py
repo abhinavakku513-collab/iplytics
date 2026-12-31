@@ -8,6 +8,7 @@ from .stats import batting_first, latest_names
 REPLAYED = {("2025-05-08", frozenset({"Punjab Kings", "Delhi Capitals"}))}
 DISMISSALS = ["caught", "bowled", "lbw", "run out", "stumped", "caught and bowled", "hit wicket",
               "retired out", "obstructing the field"]
+DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 
 
 def overs(balls):
@@ -23,7 +24,13 @@ def track_text(track):
     return "".join(f"{min(r, 9)}{'w' * bool(w)}{'' if legal else 'x'}" for r, legal, w in track)
 
 
-def season_cards(matches, levels):
+def who_text(i):
+    """Two letters a ball: the batter's and the bowler's places on this innings' scorecard."""
+    bat, bowl = ({p: DIGITS[k] for k, p in enumerate(i[side])} for side in ("batting", "bowling"))
+    return "".join(bat[b[0]] + bowl[b[1]] for _, b in i["balls"])
+
+
+def season_cards(matches, levels, impact=None):
     """Season -> scorecards. Names are kept once in a list and referred to by position."""
     names = latest_names(matches)
     out = {}
@@ -49,12 +56,14 @@ def season_cards(matches, levels):
                 innings.append({
                     "team": i["team"], "total": total(i), "overs": overs(i["legal_balls"]), "runs": i["runs"], "extras": i["extras"],
                     "bat": batting, "bowl": bowling, "falls": [[n, r, overs(b), at(p)] for n, r, b, p in i["falls"]],
-                    "track": track_text(i["track"]), "unused": [at(p) for p in squad if p not in i["batting"]]})
+                    "track": track_text(i["track"]), "who": who_text(i), "unused": [at(p) for p in squad if p not in i["batting"]]})
             cards[m["id"]] = {
                 "date": m["date"], "stage": m["stage"], "number": m["number"] if m["number"] != 999 else None, "teams": m["teams"],
                 "venue": m["venue"], "winner": m["winner"], "margin": m["margin"], "toss": [m["toss_winner"], m["toss_decision"]],
                 "best": at(m["best_player_id"], m["best_player"]) if m["best_player"] else None,
-                "level": levels.get(m["id"]) if full_match(m) else None, "innings": innings}
+                "level": levels.get(m["id"]) if full_match(m) else None, "innings": innings,
+                # Player, then points of win chance added with the bat and with the ball. The best come first.
+                "impact": [[at(p), a, b] for p, (a, b) in sorted((impact or {}).get(m["id"], {}).items(), key=lambda kv: -sum(kv[1]))]}
         out[season] = {"people": people, "matches": cards}
     return out
 
@@ -101,6 +110,40 @@ def seasons(matches, stats):
         "table": points_table(matches, y, champs[y] is not None),
         "rain": any(m["season"] == y and m["rain_rule"] for m in matches),
     } for y in champs}
+
+
+def league(matches):
+    """Season -> what the playoff race page needs: every league match in order, and each side's washed-out matches."""
+    out, each = {}, 14
+    champs = {m["season"] for m in matches if m["stage"] == "Final" and m["winner"]}
+    for season in sorted({m["season"] for m in matches}):
+        games = [m for m in matches if m["season"] == season and not m["stage"]
+                 and (m["date"], frozenset(m["teams"])) not in REPLAYED]
+        teams = sorted({t for m in games for t in m["teams"]})
+        played = Counter(t for m in games for t in m["teams"])
+        most = max(played.values(), default=0)
+        over = season in champs or any(m["season"] == season and m["stage"] for m in matches)
+        # While a season is being played, assume as many matches each as the season before.
+        each = most if over else max(each, most)
+        rows = []
+        for m in games:
+            line = [teams.index(t) for t in m["teams"]]
+            runs = [0, 0, 0, 0]
+            if m["winner"] and len(m["innings"]) == 2:
+                for i in m["innings"]:
+                    k = 2 * m["teams"].index(i["team"])
+                    runs[k:k + 2] = i["runs"], 6 * m["due_overs"] if i["wickets"] == 10 else i["legal_balls"]
+            rows.append([m["id"], m["date"], *line, teams.index(m["winner"]) if m["winner"] else None, *runs])
+        knockout = {t for m in matches if m["season"] == season and m["stage"] for t in m["teams"]}
+        out[str(season)] = {"teams": teams, "each": each, "over": over, "games": rows,
+                            "washed": [each - played[t] if over else 0 for t in teams],
+                            "through": [t in knockout for t in teams]}
+    return out
+
+
+def tracks(matches):
+    """Every ball of every full match, to look up what happened from any position in the past."""
+    return [[m["id"], *(track_text(i["track"]) for i in m["innings"])] for m in matches if full_match(m)]
 
 
 def match_ref(m):
