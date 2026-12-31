@@ -6,10 +6,13 @@ IPL statistics and predictions from every match since 2008, updated automaticall
 
 ## What it shows
 
-- **Home:** a stadium where every seat is a match, coloured by the winner; a race of career runs and wickets through the seasons; and a season-by-season table
-- **Teams:** wins each season, best players, records and results against every other team
-- **Players:** a page for every player with season totals, scoring by stage of the innings, dismissals, best performances and results against each team, plus search and comparison
-- **Predict:** the chance of each team winning a match, and title chances for the next season
+- **Home:** a stadium where every seat is a match, coloured by the winner, and a race of career runs and wickets
+- **Seasons:** points tables, playoffs, top players and every scorecard
+- **Matches:** full scorecards, the win chance after every ball, the overs that changed the game and a run-by-run graph
+- **Teams, players and grounds:** a page for each, with records and results
+- **Batter v bowler:** every ball between any two players
+- **Records:** fastest fifties, best bowling, highest totals, closest finishes and more
+- **Predict:** the win chance from any point in a match, a pre-match prediction and title chances
 
 ## How it updates
 
@@ -21,9 +24,20 @@ Nothing changes on the site if matches go missing, a season is incomplete or the
 
 ## How the predictions work
 
-Each team has an Elo rating that moves after every result. A logistic regression combines the rating gap, form over the last five matches and the toss. Title chances come from simulating the season 20,000 times.
+**During a match.** From past first innings, the model learns how many more runs a side usually makes for every number of balls left and wickets in hand, and how much that varies. This says how far ahead or behind a side is, and a logistic curve turns it into a chance of winning. Scoring has risen over the years, so the usual score comes from the last 60 matches.
 
-The accuracy shown on the Predict page comes from the last five finished seasons, each predicted using only earlier ones. On 2022-2026 it is about as good as a coin flip (50.3% of 362 matches). Player form and home advantage were also tried and did not help enough to keep. The model does not know about injuries, auctions or team line-ups.
+Tested on 2022-2026, with each season predicted using only earlier ones, the favourite went on to win:
+
+| Point in the match | Favourite won |
+|---|---|
+| After 10 overs of the first innings | 67% |
+| Halfway break | 71% |
+| After 10 overs of the chase | 81% |
+| After 15 overs of the chase | 86% |
+
+It assumes two typical sides. It does not know who is batting or bowling, or the ground. Matches changed by rain have no win chance. The code is in `pipeline/winchance.py`, and `src/winchance.js` does the same sums in the browser.
+
+**Before a match.** Each team has an Elo rating that moves after every result, combined with recent form and the toss. On the same seasons it was right in 50.3% of 362 matches, about as good as a coin flip. The site says so.
 
 ## Run it
 
@@ -42,6 +56,8 @@ python -m pytest
 python -m pipeline.update
 ```
 
+`npm run build` also writes an HTML file for every page (`scripts/pages.mjs`), so shared links show the right title. Set `SITE_URL` if the address is not `https://iplytics.vercel.app`.
+
 ## Player photos
 
 Players are shown as team shirts. To show a photo instead, put a picture you have the right to use in `public/players/` and list it in `src/data/photos.json`:
@@ -53,6 +69,8 @@ Players are shown as team shirts. To show a photo instead, put a picture you hav
 ## Data notes
 
 - Abandoned matches with no play are not in the data. Super overs decide the winner but do not count in player figures.
+- Points tables follow the usual rules. Matches washed out without a ball are not in the data, so they are added as one point each. Net run rates can differ slightly from the official ones in seasons with rain-shortened matches.
+- Full names are kept by hand in `src/data/full_names.json`. Players who are not listed appear with initials, as in the source data.
 - Old team names count towards today's team: Delhi Daredevils with Delhi Capitals, and Kings XI Punjab with Punjab Kings. Deccan Chargers and Sunrisers Hyderabad are separate teams.
 
 Contains information from [Cricsheet](https://cricsheet.org), made available under the [ODC Attribution License](https://opendatacommons.org/licenses/by/1-0/).

@@ -1,5 +1,5 @@
 import stats from "../data/stats.json";
-import { link } from "../route";
+import { link, useTitle } from "../route";
 import { teamColors } from "../teams";
 
 const all = Object.values(stats.teams);
@@ -24,6 +24,7 @@ function List({ teams }) {
 }
 
 export default function Teams() {
+  useTitle("Teams");
   return (
     <div className="wrap page">
       <h1>Teams</h1>

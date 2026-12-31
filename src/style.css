@@ -207,10 +207,114 @@ input[type="range"] { accent-color: var(--pitch); flex: 1 1 10rem; min-width: 8r
 .title-race .lane { height: 2.1rem; }
 .title-race b { font: 800 1.7rem/1 var(--display); text-align: right; }
 
+h3 { font: 750 1.6rem/1.1 var(--display); margin: 2.5rem 0 1rem; }
+.center { justify-content: center; text-align: center; }
+.top nav { flex-wrap: wrap; }
+tr.cut > * { border-bottom: 3px solid var(--pitch); }
+tr.chosen { background: rgb(0 0 0 / .22); }
+
+/* Lists of matches */
+.match-list li { border-bottom: 1px solid var(--line); }
+.match-list a { display: grid; grid-template-columns: 13rem 1fr 19rem; gap: .3rem 1.5rem; align-items: center; padding: .8rem 0; text-decoration: none; }
+.match-list a:hover { background: rgb(0 0 0 / .18); }
+.match-list a > span { color: var(--quiet); font-size: .95rem; }
+.match-list strong { display: grid; grid-template-columns: 1fr 1fr; gap: .2rem 1.5rem; font-weight: 400; }
+.match-list strong span { display: flex; align-items: center; gap: .5rem; }
+.match-list i { width: .8rem; height: .8rem; border-radius: 50%; flex: none; }
+.match-list b { font-weight: 400; margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.match-list .won, .match-list .won b { font-weight: 700; }
+
+/* Match */
+.score-head { font-size: clamp(2.1rem, 5.6vw, 4.4rem); display: grid; gap: .1em; }
+.score-head span { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; font-weight: 500; opacity: .8; }
+.score-head .won { font-weight: 850; opacity: 1; }
+.score-head a { text-decoration: none; }
+.score-head b { font-weight: inherit; font-variant-numeric: tabular-nums; }
+.outcome { font-size: 1.2rem; margin-top: 1.4rem; }
+.chance svg { display: block; width: 100%; height: clamp(13rem, 30vw, 21rem); touch-action: pan-y; cursor: ew-resize; }
+.chance-now { display: flex; justify-content: space-between; align-items: end; gap: 1rem; margin-bottom: .8rem; }
+.chance-now p { flex: 1 1 0; line-height: 1.25; font-weight: 600; }
+.chance-now p:last-child { text-align: right; }
+.chance-now .middle { text-align: center; font-weight: 400; }
+.chance-now b { display: block; font: 850 clamp(3rem, 8vw, 5.5rem)/.9 var(--display); font-variant-numeric: tabular-nums; }
+.turning { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1.4rem 3rem; }
+.turning li { display: flex; gap: 1.2rem; align-items: center; }
+.turning b { font: 850 3.4rem/1 var(--display); min-width: 4.4rem; }
+.worm svg { width: 100%; height: auto; display: block; }
+.worm text { fill: var(--quiet); font-size: 17px; }
+.worm figcaption { display: flex; flex-wrap: wrap; gap: .3rem 1.6rem; margin-bottom: .8rem; }
+.draw { stroke-dasharray: 1; animation: draw 1.8s ease-out; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.innings h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1.2rem; padding: .9rem 1.2rem; border-bottom: 8px solid; font-size: clamp(1.8rem, 4vw, 2.6rem); }
+.innings h2 b { margin-left: auto; }
+.innings h2 small { font: 400 1rem "Sofia Sans Variable", sans-serif; }
+.innings .how { color: var(--quiet); width: 40%; }
+.innings .scroll + .scroll, .innings .note + .scroll { margin-top: 1.6rem; }
+.pager { display: flex; justify-content: space-between; gap: 2rem; margin-top: 4rem; }
+.pager a:last-child { text-align: right; }
+
+/* Seasons and grounds */
+.season-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .6rem; }
+.season-list a { display: block; padding: 1rem 1.2rem 1.2rem; border-bottom: 10px solid; text-decoration: none; transition: border-bottom-width .3s; }
+.season-list a:hover { border-bottom-width: 24px; }
+.season-list b { display: block; font: 850 4.2rem/.9 var(--display); }
+.top-shirt { display: block; width: 11rem; margin: .5rem 0 1.4rem; }
+.ground-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 2.2rem 1.5rem; align-items: start; }
+.ground-list a { display: block; text-align: center; text-decoration: none; }
+.ground-list svg { width: 100%; transition: transform .4s cubic-bezier(.2, .7, .2, 1); }
+.ground-list a:hover svg { transform: rotate(-8deg) scale(1.06); }
+.ground-list strong { display: block; line-height: 1.25; }
+.ground-list span { color: var(--quiet); font-size: .95rem; }
+.edge { display: flex; min-height: 8rem; }
+.edge span { flex: 1 1 0; min-width: 6.5rem; padding: 1rem 1.2rem; display: flex; flex-direction: column; justify-content: end; background: var(--pitch); color: var(--stand); }
+.edge span + span { background: var(--ball); color: #fff; text-align: right; }
+.edge b { font: 850 4.4rem/.85 var(--display); }
+
+/* Records and duels */
+.record-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); gap: 0 4rem; }
+.record-grid h2 { margin-top: 2.5rem; }
+.record-list { margin-bottom: 1.2rem; }
+.record-list li { display: grid; grid-template-columns: 8.5rem 1fr; gap: 1rem; align-items: center; padding: .7rem 0; border-bottom: 1px solid var(--line); }
+.record-list b { font: 800 2.2rem/1 var(--display); color: var(--pitch); }
+.record-list small { font-size: .95rem; color: var(--quiet); }
+.duel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: 2rem; align-items: center; }
+.duel .shirt, .duel .photo { width: min(17rem, 85%); }
+.duel .middle { text-align: center; font-size: 1.2rem; }
+.duel .middle > div { animation: bounce-in .45s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes bounce-in { from { transform: scale(.85); opacity: 0; } }
+.duel .big { font: 700 clamp(1.6rem, 3.4vw, 2.6rem)/1 var(--display); }
+.duel .big b { font-size: 1.7em; font-weight: 850; }
+.duel .outs { font: 800 clamp(1.7rem, 3.8vw, 3rem)/1.3 var(--display); color: var(--pitch); }
+.picker { display: grid; gap: .3rem; width: min(17rem, 100%); color: var(--quiet); }
+.picker input { color: var(--sight); width: 100%; }
+
+/* Win chance from any point */
+.live { align-items: center; }
+.live label { color: var(--sight); }
+.live label span { display: flex; justify-content: space-between; align-items: baseline; }
+.live label b { font: 800 1.8rem/1 var(--display); font-variant-numeric: tabular-nums; }
+.live input[type="range"] { width: 100%; }
+.live-out strong { font: 850 clamp(6rem, 16vw, 11rem)/.85 var(--display); color: var(--pitch); font-variant-numeric: tabular-nums; }
+.live-out p { font-size: 1.2rem; margin: .8rem 0 1rem; max-width: 34ch; }
+.live-out .lane i { transition: width .25s; animation: none; }
+.stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1.4rem 2rem; }
+.stages b { display: block; font: 850 3.4rem/1 var(--display); }
+
 @media (max-width: 46rem) {
   .hero { grid-template-columns: 1fr; padding-top: 2rem; }
   h2 { margin-top: 3.5rem; }
-  .top nav { gap: 1.1rem; }
+  .top nav { flex-wrap: nowrap; gap: 1.2rem; overflow-x: auto; margin-inline: -1.25rem; padding-inline: 1.25rem; max-width: 100vw; scrollbar-width: none; }
+  .top nav a { white-space: nowrap; }
+  .match-list a { grid-template-columns: 1fr; }
+  .worm text { font-size: 34px; }
+  .ground-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 1rem; }
+  .match-list strong { grid-template-columns: 1fr; }
+  .innings .how { display: none; }
+  .innings thead th:nth-child(2):empty { display: none; }
+  .duel { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem 1rem; }
+  .duel .middle { grid-column: 1 / 3; grid-row: 2; }
+  .record-list li { grid-template-columns: 6.5rem 1fr; }
+  .record-list b { font-size: 1.8rem; }
   /* On a phone the match card sits under the ground, where there is room to read it. */
   .bowl svg { width: 118%; margin-left: -9%; }
   .card-on-grass { position: static; width: auto; margin: 1rem 1.25rem 0; min-height: 9.5rem; font-size: 1rem; }

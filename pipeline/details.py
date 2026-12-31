@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 
 from .stats import latest_names
 
-MATCH_COLUMNS = ["date", "season", "stage", "team1", "team2", "winner", "margin", "venue", "best_player", "score1", "score2"]
+MATCH_COLUMNS = ["id", "date", "season", "stage", "team1", "team2", "winner", "margin", "venue", "best_player", "score1", "score2"]
 
 
 def score_text(innings):
@@ -24,7 +24,7 @@ def match_list(matches):
         order += [t for t in m["teams"] if t not in order]
         scores = {i["team"]: score_text(i) for i in m["innings"][:2]}
         rows.append([
-            m["date"], m["season"], m["stage"], teams.index(order[0]), teams.index(order[1]),
+            m["id"], m["date"], m["season"], m["stage"], teams.index(order[0]), teams.index(order[1]),
             teams.index(m["winner"]) if m["winner"] else None, m["margin"], venues.index(m["venue"]),
             names.get(m["best_player_id"], m["best_player"]), scores.get(order[0], ""), scores.get(order[1], "")])
     return {"columns": MATCH_COLUMNS, "teams": teams, "venues": venues, "rows": rows}

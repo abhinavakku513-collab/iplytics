@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { raceFrames } from "../players";
 import { teamColors, num } from "../teams";
+import { fullName } from "../names";
 import { calm, link } from "../route";
 
 const STEP = 1300;
@@ -44,7 +45,7 @@ export default function Race({ seasons }) {
           const c = teamColors(p.team);
           return (
             <li key={p.name} style={{ transform: `translateY(${place * 100}%)` }}>
-              <a href={link("players", p.name)}>{p.name}</a>
+              <a href={link("players", p.name)}>{fullName(p.name)}</a>
               <span className="lane"><i style={{ width: `${(100 * p.value) / max}%`, background: c.kit, borderColor: c.trim }} /></span>
               <b>{num(p.value)}</b>
             </li>

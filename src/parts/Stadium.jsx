@@ -1,12 +1,9 @@
 import { useMemo, useRef, useState } from "react";
-import data from "../data/matches.json";
+import { GAMES, result } from "../games";
 import { teamColors, shortDate } from "../teams";
-import { link } from "../route";
+import { go, link } from "../route";
 
-const MATCHES = data.rows.map((row, i) => {
-  const m = Object.fromEntries(data.columns.map((c, k) => [c, row[k]]));
-  return { ...m, i, team1: data.teams[m.team1], team2: data.teams[m.team2], winner: m.winner === null ? null : data.teams[m.winner], venue: data.venues[m.venue] };
-});
+const MATCHES = GAMES;
 const SEASONS = [...new Set(MATCHES.map((m) => m.season))];
 const W = 1200, H = 760;
 
@@ -52,7 +49,11 @@ export default function Stadium({ teams }) {
     if (best >= 0) setPicked(best);
   };
 
+  // A mouse click opens the match. On a phone the first tap only chooses the seat.
+  const open = (e) => { if (e.nativeEvent.pointerType === "mouse") go(link("matches", m.id)); };
+
   const move = (e) => {
+    if (e.key === "Enter") return go(link("matches", m.id));
     const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (!by) return;
     e.preventDefault();
@@ -70,8 +71,8 @@ export default function Stadium({ teams }) {
   return (
     <div className="stadium">
       <div className="bowl">
-        <svg ref={svg} viewBox={`0 0 ${W} ${H}`} onPointerMove={nearest} onPointerDown={nearest} onKeyDown={move} tabIndex="0" role="application"
-          aria-label="Every IPL match as a seat. Use the left and right arrow keys to move between matches.">
+        <svg ref={svg} viewBox={`0 0 ${W} ${H}`} onPointerMove={nearest} onPointerDown={nearest} onClick={open} onKeyDown={move} tabIndex="0" role="application"
+          aria-label="Every IPL match as a seat. Use the left and right arrow keys to move between matches and Enter to open one.">
           <defs>
             <pattern id="mown" width="64" height="64" patternUnits="userSpaceOnUse"><rect width="64" height="64" fill="#2f8f55" /><rect width="32" height="64" fill="#36985d" /></pattern>
           </defs>
@@ -90,8 +91,9 @@ export default function Stadium({ teams }) {
           {[[m.team1, m.score1], [m.team2, m.score2]].map(([t, score]) => (
             <p key={t} className={t === m.winner ? "side won" : "side"}><a href={link("teams", t)}>{t}</a><b>{score || "did not bat"}</b></p>
           ))}
-          <p>{m.winner ? `${m.winner} won ${m.margin}` : "No result"}</p>
+          <p>{result(m)}</p>
           {m.best_player && <p>Player of the match: <a href={link("players", m.best_player)}>{m.best_player}</a></p>}
+          <p><a href={link("matches", m.id)}>See the full match</a></p>
         </div>
       </div>
       <div className="teams-key" role="group" aria-label="Light up one team's wins">

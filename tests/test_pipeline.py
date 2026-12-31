@@ -142,3 +142,27 @@ def test_player_pages_agree_with_the_tables(built):
         assert sum(x[2] for x in page["seasons"]) == row["matches"]
         assert sum(x[1] for x in page["against"]) == sum(x[0] for x in page["bat_phase"]) == row["runs"]
     assert len(details.match_list(ms)["rows"]) == s["meta"]["matches"]
+
+
+def test_new_pages_add_up(built):
+    from pipeline import scorecards, winchance
+    ms, s, *_ = built
+    for y, page in scorecards.seasons(ms, s).items():
+        assert sum(r[2] for r in page["table"]) == sum(r[3] for r in page["table"])
+    cards = scorecards.season_cards(ms, winchance.scoring_levels(ms))
+    for m in ms:
+        for i in cards[m["season"]]["matches"][m["id"]]["innings"]:
+            assert sum(b[1] for b in i["bat"]) + i["extras"] == i["runs"] == sum(int(c) for c in i["track"] if c.isdigit())
+    faced = scorecards.duels(ms)
+    assert sum(n[0] for rows in faced.values() for n in rows.values()) == sum(b["runs"] for m in ms for i in m["innings"] for b in i["batting"].values())
+
+
+def test_win_chance_makes_sense(built):
+    from pipeline import winchance
+    ms, *_ = built
+    levels = winchance.scoring_levels(ms)
+    more, spread = winchance.learn_tables(ms, levels)
+    assert (more[:, 1:] >= more[:, :-1] - 1e-9).all() and (more[1:] >= more[:-1] - 1e-9).all()
+    assert more[:, 0].max() == 0
+    ahead = lambda left, wickets, runs: winchance.ahead((more, spread), 160, 2, left, wickets, runs, 161)  # noqa: E731
+    assert ahead(30, 6, 140) > ahead(30, 6, 120) > ahead(30, 3, 120)

@@ -12,7 +12,8 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import checks, details, model, parse, stats
+from . import checks, details, model, parse, scorecards, stats, winchance
+from .slug import SHARDS, shard, slug
 
 URL = "https://cricsheet.org/downloads/ipl_json.zip"
 OUT = Path(__file__).resolve().parent.parent / "src" / "data"
@@ -33,6 +34,40 @@ def download(folder):
     with urllib.request.urlopen(request, timeout=120) as reply:
         target.write_bytes(reply.read())
     return target
+
+
+def save_pages(out, matches, new_stats, new_players):
+    """Everything behind the match, player, team, season, ground and record pages."""
+    finished = [s["season"] for s in new_stats["seasons"] if s["champion"]]
+    chance, levels = winchance.build(matches, finished)
+    save(out / "winchance.json", chance)
+    save(out / "matches.json", details.match_list(matches))
+    save(out / "team_details.json", details.team_details(matches))
+    save(out / "seasons.json", scorecards.seasons(matches, new_stats))
+    save(out / "grounds.json", scorecards.grounds(matches))
+    save(out / "records.json", scorecards.records(matches))
+
+    (out / "cards").mkdir(exist_ok=True)
+    for season, cards in scorecards.season_cards(matches, levels).items():
+        save(out / "cards" / f"{season}.json", cards)
+
+    # Players are split over several small files, so opening one page does not load everyone.
+    pages, faced = details.profiles(matches), scorecards.duels(matches)
+    bowled = {}
+    for batter, rows in faced.items():
+        for bowler, n in rows.items():
+            bowled.setdefault(bowler, []).append([batter, *n])
+    career = {kind: {r[0]: r for r in new_players["tables"]["all"][kind]} for kind in ("batting", "bowling")}
+    shards = [{} for _ in range(SHARDS)]
+    for name, page in pages.items():
+        page["bat"], page["bowl"] = career["batting"].get(name), career["bowling"].get(name)
+        page["faced"] = sorted(([b, *n] for b, n in faced.get(name, {}).items()), key=lambda r: (-r[2], r[0]))
+        page["top_victims"] = sorted(bowled.get(name, []), key=lambda r: (-r[3], r[1], r[0]))[:6]
+        shards[shard(name)][slug(name)] = {"name": name, **page}
+    (out / "players").mkdir(exist_ok=True)
+    for n, pages_here in enumerate(shards):
+        save(out / "players" / f"{n}.json", pages_here)
+    save(out / "player_names.json", sorted(pages))
 
 
 def run(zip_path, out=OUT, today=None):
@@ -60,7 +95,7 @@ def run(zip_path, out=OUT, today=None):
     checked = old["meta"]["checked"] if old else None
     unchanged = old and {k: v for k, v in old["meta"].items() if k != "checked"} == new_stats["meta"] and \
         {k: v for k, v in old.items() if k != "meta"} == {k: v for k, v in json.loads(json.dumps(new_stats)).items() if k != "meta"}
-    complete = all((out / f"{n}.json").exists() for n in ("matches", "profiles", "team_details"))
+    complete = all((out / f"{n}.json").exists() for n in ("matches", "winchance", "records", "players/0"))
     if unchanged and complete and (today - date.fromisoformat(checked)).days < RECHECK_DAYS:
         print(f"No new matches since {new_stats['meta']['last_match']}.")
         return 0
@@ -69,9 +104,7 @@ def run(zip_path, out=OUT, today=None):
     save(out / "stats.json", new_stats)
     save(out / "players.json", new_players)
     save(out / "model.json", new_model)
-    save(out / "matches.json", details.match_list(matches))
-    save(out / "profiles.json", details.profiles(matches))
-    save(out / "team_details.json", details.team_details(matches))
+    save_pages(out, matches, new_stats, new_players)
     m = new_stats["meta"]
     print(f"Saved {m['matches']} matches, {m['players']} players, {m['first_season']} to {m['last_match']}.")
     print(f"Model test: {new_model['test']}")

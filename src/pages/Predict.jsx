@@ -2,7 +2,8 @@ import { useState } from "react";
 import stats from "../data/stats.json";
 import model from "../data/model.json";
 import { predictMatch } from "../predict";
-import { calm, link } from "../route";
+import LiveChance from "../parts/LiveChance";
+import { calm, link, useTitle } from "../route";
 import { teamColors } from "../teams";
 
 const TEAMS = Object.values(stats.teams).filter((t) => t.active).map((t) => t.name);
@@ -10,6 +11,7 @@ const GROUNDS = stats.venues.filter((v) => v.last_season >= stats.meta.last_seas
 const T = model.test;
 
 export default function Predict() {
+  useTitle("Predict");
   const [form, setForm] = useState({ team1: TEAMS[0], team2: TEAMS[1], venue: GROUNDS[0].name, toss_winner: TEAMS[0], toss_decision: "field" });
   const [toss, setToss] = useState({ turns: 0, landed: true });
   const result = predictMatch(model, form, stats.h2h, stats.venues);
@@ -75,6 +77,8 @@ export default function Predict() {
         <p className="honest"><strong>{T.accuracy}%</strong>
           <span>How often it was right on {T.matches} matches from {T.seasons[0]} to {T.seasons.at(-1)}, using only earlier seasons each time. {T.accuracy < 53 ? "That is no better than a coin flip. IPL teams are so evenly matched that past results say little about the next one, so enjoy it, but do not bet on it." : "T20 results are hard to predict, so treat this as a guide."}</span></p>
       )}
+
+      <LiveChance />
 
       <h2>Who wins the title in {model.next_season}?</h2>
       <p className="lead">Chances from 20,000 simulated seasons. {model.season_started ? "They use each team's current rating, not this season's points table." : "They do not know about auctions or squad changes."}</p>

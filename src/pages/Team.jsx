@@ -1,7 +1,9 @@
 import stats from "../data/stats.json";
 import details from "../data/team_details.json";
+import { GAMES } from "../games";
 import { Meter, SeasonBars } from "../parts/Bars";
-import { link } from "../route";
+import { MatchList } from "../parts/Bits";
+import { bySlug, link, useTitle } from "../route";
 import { shortDate, teamColors } from "../teams";
 
 function Leaders({ title, rows, color }) {
@@ -13,9 +15,11 @@ function Leaders({ title, rows, color }) {
   );
 }
 
-export default function Team({ name }) {
+export default function Team({ slug }) {
+  const name = bySlug(Object.keys(stats.teams), slug);
+  useTitle(name ?? "Team not found");
   const t = stats.teams[name], d = details[name];
-  if (!t) return <div className="wrap page"><h1>No team called {name}</h1><p><a href={link("teams")}>See all teams</a></p></div>;
+  if (!t) return <div className="wrap page"><h1>No team at this address</h1><p><a href={link("teams")}>See all teams</a></p></div>;
   const c = teamColors(name);
   const rivals = Object.values(stats.h2h).filter((r) => r.team1 === name || r.team2 === name)
     .map((r) => (r.team1 === name ? { name: r.team2, won: r.team1_wins, lost: r.team2_wins, total: r.total_matches } : { name: r.team1, won: r.team2_wins, lost: r.team1_wins, total: r.total_matches }))
@@ -60,6 +64,7 @@ export default function Team({ name }) {
             ))}
           </ul>
         </section>
+        <section><h2>Latest matches</h2><MatchList venue games={GAMES.filter((m) => m.team1 === name || m.team2 === name).slice(-8).reverse()} /></section>
       </div>
     </>
   );

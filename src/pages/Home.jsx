@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import stats from "../data/stats.json";
 import Stadium from "../parts/Stadium";
-import { link } from "../route";
+import { link, useTitle } from "../route";
 import { num, teamColors } from "../teams";
 
 const Race = lazy(() => import("../parts/Race"));
@@ -23,7 +23,7 @@ function Over() {
     <section className="wrap over">
       <h2>Six things in one over</h2>
       <div className="balls" role="group" aria-label="Choose a ball">
-        {OVER.map((_, i) => <button key={i} aria-label={`Ball ${i + 1}`} aria-pressed={ball === i} onClick={() => setBall(i)}><img src="/favicon.svg" alt="" /></button>)}
+        {OVER.map((_, i) => <button key={i} aria-label={`Ball ${i + 1}`} aria-pressed={ball === i} onClick={() => setBall(i)}><img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" /></button>)}
       </div>
       <p className="fact" key={ball} aria-live="polite"><strong>{OVER[ball][0]}</strong><span>{OVER[ball][1]}</span></p>
     </section>
@@ -31,11 +31,12 @@ function Over() {
 }
 
 export default function Home() {
+  useTitle();
   return (
     <>
       <section className="wrap hero">
         <h1>{num(meta.matches)} matches.<br />Every one has a seat.</h1>
-        <p>Each seat is an IPL match, coloured by who won. The front row is {meta.first_season} and the back row is {meta.last_season}. Point at a seat to see the match, or pick a team to light up its wins.</p>
+        <p>Each seat is an IPL match, coloured by who won. The front row is {meta.first_season} and the back row is {meta.last_season}. Point at a seat to see the match, click to open it, or pick a team to light up its wins.</p>
       </section>
       <Stadium teams={Object.values(teams)} />
       <section className="wrap">
@@ -53,7 +54,7 @@ export default function Home() {
             <tbody>
               {[...seasons].reverse().map((s) => (
                 <tr key={s.season}>
-                  <th scope="row">{s.season}</th>
+                  <th scope="row"><a href={link("seasons", s.season)}>{s.season}</a></th>
                   <td>{s.champion ? <a className="team-tag" href={link("teams", s.champion)}><i style={{ background: teamColors(s.champion).seat }} />{s.champion}</a> : "Still being played"}</td>
                   <td><a href={link("players", s.top_batsman.name)}>{s.top_batsman.name}</a> {s.top_batsman.runs}</td>
                   <td><a href={link("players", s.top_bowler.name)}>{s.top_bowler.name}</a> {s.top_bowler.wickets}</td>

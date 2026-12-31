@@ -24,3 +24,13 @@ def test_known_results():
     assert {y: seasons[y]["champion"] for y in CHAMPIONS} == CHAMPIONS
     assert {y: seasons[y]["top_batsman"]["runs"] for y in TOP_SCORERS} == TOP_SCORERS
     assert {y: seasons[y]["top_bowler"]["wickets"] for y in TOP_WICKETS} == TOP_WICKETS
+
+
+def test_known_points_tables():
+    """Points and net run rates from the official tables."""
+    seasons = json.loads((DATA / "seasons.json").read_text(encoding="utf-8"))
+    table = {r[0]: (r[5], r[6]) for r in seasons["2024"]["table"]}
+    assert table["Kolkata Knight Riders"] == (20, 1.428)
+    assert table["Sunrisers Hyderabad"] == (17, 0.414)
+    assert table["Rajasthan Royals"] == (17, 0.273)
+    assert seasons["2025"]["table"][0][0] == "Punjab Kings" and seasons["2025"]["table"][0][5] == 19

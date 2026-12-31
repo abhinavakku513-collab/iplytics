@@ -1,5 +1,6 @@
 import { useState } from "react";
 import Shirt from "./Shirt";
+import { fullName } from "../names";
 import { teamColors } from "../teams";
 
 const METRICS = {
@@ -19,7 +20,7 @@ export default function Compare({ kind, players }) {
         <div className="corner" key={side}>
           <Shirt name={p.name} team={p.team} value={p[main]} />
           <select aria-label={`Player ${side + 1}`} value={p.name} onChange={(e) => pick(side, e.target.value)}>
-            {[...players].slice(0, 300).map((q) => <option key={q.name}>{q.name}</option>)}
+            {[...players].slice(0, 300).map((q) => <option key={q.name} value={q.name}>{fullName(q.name)}</option>)}
           </select>
         </div>
       ))}

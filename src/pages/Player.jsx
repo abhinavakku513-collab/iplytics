@@ -1,9 +1,9 @@
 import { useState } from "react";
-import profiles from "../data/profiles.json";
+import { fullName } from "../names";
+import { usePlayer } from "../load";
 import { Meter, SeasonBars } from "../parts/Bars";
 import Shirt from "../parts/Shirt";
-import { battingAll, bowlingAll } from "../players";
-import { link } from "../route";
+import { link, useTitle } from "../route";
 import { num, shortDate, teamColors } from "../teams";
 
 const PHASES = ["Overs 1 to 6", "Overs 7 to 15", "Overs 16 to 20"];
@@ -13,12 +13,23 @@ function Numbers({ items }) {
   return <dl className="numbers">{items.filter(Boolean).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
 
-export default function Player({ name }) {
-  const p = profiles[name];
-  const bat = battingAll.find((r) => r.name === name), bowl = bowlingAll.find((r) => r.name === name);
+const BAT = ["name", "team", "matches", "innings", "runs", "balls", "average", "strike_rate", "highest", "hundreds", "fifties", "fours", "sixes"];
+const BOWL = ["name", "team", "matches", "innings", "wickets", "balls", "runs_conceded", "economy", "average", "strike_rate", "best_figures", "five_wickets"];
+const row = (columns, values) => values && Object.fromEntries(columns.map((c, i) => [c, values[i]]));
+
+export default function Player({ slug }) {
+  const p = usePlayer(slug);
+  useTitle(p ? fullName(p.name) : p === null ? "Player not found" : "Player");
+  if (p === undefined) return <p className="wrap loading">Loading the player</p>;
+  if (!p) return <div className="wrap page"><h1>No player at this address</h1><p><a href={link("players")}>Search all players</a></p></div>;
+  return <Profile p={p} />;
+}
+
+function Profile({ p }) {
+  const { name } = p;
+  const bat = row(BAT, p.bat), bowl = row(BOWL, p.bowl);
   const bowlsMore = (bowl?.wickets ?? 0) * 25 > (bat?.runs ?? 0);
   const [view, setView] = useState(bowlsMore ? "bowling" : "batting");
-  if (!p) return <div className="wrap page"><h1>No player called {name}</h1><p><a href={link("players")}>Search all players</a></p></div>;
 
   const team = p.seasons.at(-1)[1];
   const c = teamColors(team);
@@ -36,7 +47,7 @@ export default function Player({ name }) {
       <header className="banner player" style={{ background: c.kit, color: c.ink, borderColor: c.trim }}>
         <div className="wrap">
           <div>
-            <h1>{name}</h1>
+            <h1>{fullName(name)}</h1>
             <p>{matches} {matches === 1 ? "match" : "matches"}, {p.seasons[0][0]}{p.seasons.length > 1 ? ` to ${p.seasons.at(-1)[0]}` : ""}. {awards}. {p.catches} {p.catches === 1 ? "catch" : "catches"}{p.stumpings ? ` and ${p.stumpings} stumpings` : ""}.</p>
             <p className="played-for">{teams.map((t) => <a key={t} href={link("teams", t)}>{t}</a>)}</p>
           </div>
@@ -75,6 +86,7 @@ export default function Player({ name }) {
             {!batting && best.length > 0 && <Best rows={best} title="Best bowling" />}
           </div>
           {batting && best.length > 0 && <Best rows={best} title="Best innings" />}
+          <Rivals p={p} batting={batting} color={c.seat} />
           <section>
             <h2>Against each team</h2>
             <div className="scroll"><table>
@@ -90,6 +102,18 @@ export default function Player({ name }) {
         </>}
       </div>
     </>
+  );
+}
+
+function Rivals({ p, batting, color }) {
+  const rows = batting ? [...p.faced].sort((a, b) => b[3] - a[3] || a[1] - b[1]).slice(0, 6) : p.top_victims;
+  if (!rows.length || !rows[0][3]) return null;
+  return (
+    <section>
+      <h2>{batting ? "Bowlers who get them out" : "Batters they get out"}</h2>
+      {rows.filter((r) => r[3]).map(([other, runs, balls, outs]) => <Meter key={other} label={<a href={batting ? link("duels", p.name, other) : link("duels", other, p.name)}>{fullName(other)}</a>} value={outs} max={rows[0][3]} color={color} text={`${outs} (${runs} off ${balls})`} />)}
+      <p className="note">Times out, then runs and balls between them. Pick a name for the full contest.</p>
+    </section>
   );
 }
 
