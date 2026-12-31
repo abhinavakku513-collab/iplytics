@@ -3,6 +3,10 @@
 Two tables, learned from past first innings, say how many more runs a side usually makes from here and how much
 that varies, for every number of balls left and wickets in hand. The score and those two numbers become one
 figure: how far ahead or behind a side is, in units of the usual spread. A logistic curve turns it into a chance.
+The curve may be steeper or flatter depending on how many balls are left.
+
+RECENT, MIN_SPREAD and the shape of the curve were chosen on 2012-2021 and then tested once on 2022-2026. Ratings
+of the batters and bowlers still to come and the usual score at the ground were tried too. They did not help.
 """
 
 import math
@@ -13,7 +17,7 @@ from sklearn.linear_model import LogisticRegression
 
 from .scorecards import full_match
 
-RECENT = 60   # scoring keeps rising, so the usual score comes from the last 60 matches
+RECENT = 120  # scoring keeps rising, so the usual score comes from the last 120 matches
 START_LEVEL = 160.0
 MIN_SPREAD = 2.0
 
@@ -105,20 +109,24 @@ def rows(matches, levels, tables):
     return np.array(out, float)
 
 
+def terms(d):
+    share = d[:, 2] / 120
+    return np.column_stack([d[:, 3], d[:, 3] * share, share])
+
+
 def fit(data):
-    """Slope and starting point for each innings."""
+    """For each innings: slope, change of slope with balls left, effect of balls left, starting point."""
     curve = {}
     for n in (1, 2):
         d = data[data[:, 1] == n]
-        model = LogisticRegression(C=100).fit(d[:, 3:4], d[:, 4])
-        curve[str(n)] = [round(float(model.coef_[0][0]), 4), round(float(model.intercept_[0]), 4)]
+        model = LogisticRegression(C=100).fit(terms(d), d[:, 4])
+        curve[str(n)] = [round(float(v), 4) for v in (*model.coef_[0], model.intercept_[0])]
     return curve
 
 
 def predict(curve, data):
-    slope = np.array([curve[str(int(n))][0] for n in data[:, 1]])
-    start = np.array([curve[str(int(n))][1] for n in data[:, 1]])
-    return 1 / (1 + np.exp(-(slope * data[:, 3] + start)))
+    c = np.array([curve[str(int(n))] for n in data[:, 1]])
+    return 1 / (1 + np.exp(-((terms(data) * c[:, :3]).sum(axis=1) + c[:, 3])))
 
 
 STAGES = [("After 10 overs of the first innings", 1, 60), ("At the halfway break", 2, 120),
@@ -157,11 +165,19 @@ def test(matches, levels, seasons):
             "log_loss": round(float(-(y * np.log(p) + (1 - y) * np.log(1 - p)).mean()), 4), "coin_flip_log_loss": 0.6931}
 
 
+EXAMPLES = [(1, 120, 10, 0, None), (1, 60, 8, 85, None), (1, 12, 3, 170, None), (2, 120, 10, 0, 190), (2, 54, 7, 98, 185),
+            (2, 6, 4, 178, 186), (2, 1, 1, 160, 162), (2, 90, 2, 20, 210)]
+
+
 def build(matches, finished):
     levels = scoring_levels(matches)
     usable = [m for m in matches if full_match(m)]
     tables = learn_tables(usable, levels)
+    curve = fit(rows(usable, levels, tables))
     return {
+        # A few worked answers. The website's tests check that src/winchance.js gives the same ones.
+        "examples": [[n, left, wickets, runs, target, round(float(predict(curve, np.array([[0, n, left, ahead(tables, levels["now"], n, left, wickets, runs, target), 0]]))[0]), 6)]
+                     for n, left, wickets, runs, target in EXAMPLES],
         "level": levels["now"], "more": tables[0].tolist(), "spread": tables[1].tolist(), "min_spread": MIN_SPREAD,
-        "curve": fit(rows(usable, levels, tables)), "test": test(usable, levels, finished[-5:]),
+        "curve": curve, "test": test(usable, levels, finished[-5:]),
     }, levels

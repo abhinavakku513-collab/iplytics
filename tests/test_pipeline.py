@@ -166,3 +166,14 @@ def test_win_chance_makes_sense(built):
     assert more[:, 0].max() == 0
     ahead = lambda left, wickets, runs: winchance.ahead((more, spread), 160, 2, left, wickets, runs, 161)  # noqa: E731
     assert ahead(30, 6, 140) > ahead(30, 6, 120) > ahead(30, 3, 120)
+
+
+def test_changed_code_rebuilds_the_saved_numbers(tmp_path, monkeypatch):
+    out, z = tmp_path / "out", season_zip(tmp_path / "a.zip")
+    update.run(z, out, date(2026, 1, 1))
+    (out / "winchance.json").write_text("{}")
+    update.run(z, out, date(2026, 1, 2))
+    assert (out / "winchance.json").read_text() == "{}"
+    monkeypatch.setattr(update, "code_version", lambda: "newer")
+    update.run(z, out, date(2026, 1, 3))
+    assert json.loads((out / "winchance.json").read_text())["curve"]

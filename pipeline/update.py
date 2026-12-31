@@ -5,6 +5,7 @@
 """
 
 import argparse
+import hashlib
 import json
 import sys
 import tempfile
@@ -26,6 +27,12 @@ def save(path, value):
 
 def load(path):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def code_version():
+    """Changes whenever the pipeline's code does, so that saved numbers never come from older code."""
+    code = b"".join(p.read_bytes().replace(b"\r\n", b"\n") for p in sorted(Path(__file__).parent.glob("*.py")))
+    return hashlib.sha256(code).hexdigest()[:12]
 
 
 def download(folder):
@@ -93,13 +100,15 @@ def run(zip_path, out=OUT, today=None):
     # The check date is saved about once a month even without new matches. It is shown on the site, and
     # GitHub switches off scheduled jobs in public repositories that see no commits for 60 days.
     checked = old["meta"]["checked"] if old else None
-    unchanged = old and {k: v for k, v in old["meta"].items() if k != "checked"} == new_stats["meta"] and \
+    unchanged = old and {k: v for k, v in old["meta"].items() if k not in ("checked", "code")} == new_stats["meta"] and \
         {k: v for k, v in old.items() if k != "meta"} == {k: v for k, v in json.loads(json.dumps(new_stats)).items() if k != "meta"}
     complete = all((out / f"{n}.json").exists() for n in ("matches", "winchance", "records", "players/0"))
+    complete = complete and bool(old) and old["meta"].get("code") == code_version()
     if unchanged and complete and (today - date.fromisoformat(checked)).days < RECHECK_DAYS:
         print(f"No new matches since {new_stats['meta']['last_match']}.")
         return 0
     new_stats["meta"]["checked"] = today.isoformat()
+    new_stats["meta"]["code"] = code_version()
     out.mkdir(parents=True, exist_ok=True)
     save(out / "stats.json", new_stats)
     save(out / "players.json", new_players)

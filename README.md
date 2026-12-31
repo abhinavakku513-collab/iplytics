@@ -24,18 +24,20 @@ Nothing changes on the site if matches go missing, a season is incomplete or the
 
 ## How the predictions work
 
-**During a match.** From past first innings, the model learns how many more runs a side usually makes for every number of balls left and wickets in hand, and how much that varies. This says how far ahead or behind a side is, and a logistic curve turns it into a chance of winning. Scoring has risen over the years, so the usual score comes from the last 60 matches.
+**During a match.** From past first innings, the model learns how many more runs a side usually makes for every number of balls left and wickets in hand, and how much that varies. This says how far ahead or behind a side is, and a logistic curve turns it into a chance of winning. Scoring has risen over the years, so the usual score comes from the last 120 matches.
 
 Tested on 2022-2026, with each season predicted using only earlier ones, the favourite went on to win:
 
 | Point in the match | Favourite won |
 |---|---|
-| After 10 overs of the first innings | 67% |
+| After 10 overs of the first innings | 66% |
 | Halfway break | 71% |
 | After 10 overs of the chase | 81% |
-| After 15 overs of the chase | 86% |
+| After 15 overs of the chase | 87% |
 
-It assumes two typical sides. It does not know who is batting or bowling, or the ground. Matches changed by rain have no win chance. The code is in `pipeline/winchance.py`, and `src/winchance.js` does the same sums in the browser.
+The settings were chosen on 2012-2021 only. Letting the curve change as balls run out, and using a longer run of past matches, cut the error (log loss) on 2022-2026 from 0.518 to 0.515. A coin flip scores 0.693.
+
+It assumes two typical sides. Ratings of the batters and bowlers still to come, and the usual score at the ground, were also tried. They did not improve it, so they were left out. Matches changed by rain have no win chance. The code is in `pipeline/winchance.py`, and `src/winchance.js` does the same sums in the browser.
 
 **Before a match.** Each team has an Elo rating that moves after every result, combined with recent form and the toss. On the same seasons it was right in 50.3% of 362 matches, about as good as a coin flip. The site says so.
 
@@ -55,6 +57,16 @@ pip install -r requirements.txt
 python -m pytest
 python -m pipeline.update
 ```
+
+To test the website in a real browser:
+
+```bash
+npx playwright install chromium
+npm run build
+npm test
+```
+
+Both sets of tests run on every pull request (`.github/workflows/test.yml`) and before new data is saved.
 
 `npm run build` also writes an HTML file for every page (`scripts/pages.mjs`), so shared links show the right title. Set `SITE_URL` if the address is not `https://iplytics.vercel.app`.
 

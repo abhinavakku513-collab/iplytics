@@ -13,8 +13,9 @@ export function battingChance({ innings, level = model.level, left, wickets, run
   const ahead = innings === 1
     ? (runs + more - level) / Math.hypot(spread, model.spread[9][120] * level)
     : (runs + more - (target - 0.5)) / Math.hypot(spread, model.min_spread);
-  const [slope, start] = model.curve[innings];
-  return 1 / (1 + Math.exp(-(slope * ahead + start)));
+  const [slope, change, balls, start] = model.curve[innings];
+  const share = left / 120;
+  return 1 / (1 + Math.exp(-(slope * ahead + change * ahead * share + balls * share + start)));
 }
 
 // "014wx1": one ball is a digit for runs, then w for a wicket and x for a wide or no-ball.

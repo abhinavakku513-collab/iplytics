@@ -1,0 +1,32 @@
+name: Test
+
+# Checks every change to the code before it is merged.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: python -m pip install --quiet -r requirements.txt
+      - run: python -m pytest -q
+      - run: npm ci
+      - run: npx eslint .
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
