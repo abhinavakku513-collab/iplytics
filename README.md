@@ -6,9 +6,9 @@ IPL statistics and predictions from every match since 2008, updated automaticall
 
 ## What it shows
 
-- **Dashboard:** season totals, champions, toss results and key facts
-- **Teams:** every team that has played, season by season, and head-to-head records
-- **Players:** leaderboards, comparisons, and a searchable list of all players for any season
+- **Home:** a stadium where every seat is a match, coloured by the winner; a race of career runs and wickets through the seasons; and a season-by-season table
+- **Teams:** wins each season, best players, records and results against every other team
+- **Players:** a page for every player with season totals, scoring by stage of the innings, dismissals, best performances and results against each team, plus search and comparison
 - **Predict:** the chance of each team winning a match, and title chances for the next season
 
 ## How it updates
@@ -40,6 +40,14 @@ To rebuild the data (Python 3.11 or newer):
 pip install -r requirements.txt
 python -m pytest
 python -m pipeline.update
+```
+
+## Player photos
+
+Players are shown as team shirts. To show a photo instead, put a picture you have the right to use in `public/players/` and list it in `src/data/photos.json`:
+
+```json
+{ "V Kohli": { "src": "/players/kohli.jpg", "credit": "Photographer, licence" } }
 ```
 
 ## Data notes

@@ -12,7 +12,7 @@ import urllib.request
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import checks, model, parse, stats
+from . import checks, details, model, parse, stats
 
 URL = "https://cricsheet.org/downloads/ipl_json.zip"
 OUT = Path(__file__).resolve().parent.parent / "src" / "data"
@@ -60,7 +60,8 @@ def run(zip_path, out=OUT, today=None):
     checked = old["meta"]["checked"] if old else None
     unchanged = old and {k: v for k, v in old["meta"].items() if k != "checked"} == new_stats["meta"] and \
         {k: v for k, v in old.items() if k != "meta"} == {k: v for k, v in json.loads(json.dumps(new_stats)).items() if k != "meta"}
-    if unchanged and (today - date.fromisoformat(checked)).days < RECHECK_DAYS:
+    complete = all((out / f"{n}.json").exists() for n in ("matches", "profiles", "team_details"))
+    if unchanged and complete and (today - date.fromisoformat(checked)).days < RECHECK_DAYS:
         print(f"No new matches since {new_stats['meta']['last_match']}.")
         return 0
     new_stats["meta"]["checked"] = today.isoformat()
@@ -68,6 +69,9 @@ def run(zip_path, out=OUT, today=None):
     save(out / "stats.json", new_stats)
     save(out / "players.json", new_players)
     save(out / "model.json", new_model)
+    save(out / "matches.json", details.match_list(matches))
+    save(out / "profiles.json", details.profiles(matches))
+    save(out / "team_details.json", details.team_details(matches))
     m = new_stats["meta"]
     print(f"Saved {m['matches']} matches, {m['players']} players, {m['first_season']} to {m['last_match']}.")
     print(f"Model test: {new_model['test']}")

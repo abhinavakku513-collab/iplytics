@@ -129,3 +129,16 @@ def test_quiet_weeks_change_nothing_but_the_monthly_check_does(tmp_path):
     assert (out / "stats.json").read_text() == before
     update.run(z, out, date(2026, 1, 30))
     assert json.loads((out / "stats.json").read_text())["meta"]["checked"] == "2026-01-30"
+
+
+def test_player_pages_agree_with_the_tables(built):
+    from pipeline import details
+    ms, s, p, _ = built
+    pages = details.profiles(ms)
+    for r in p["tables"]["all"]["batting"]:
+        row = dict(zip(p["bat_columns"], r))
+        page = pages[row["name"]]
+        assert sum(x[3] for x in page["seasons"]) == row["runs"]
+        assert sum(x[2] for x in page["seasons"]) == row["matches"]
+        assert sum(x[1] for x in page["against"]) == sum(x[0] for x in page["bat_phase"]) == row["runs"]
+    assert len(details.match_list(ms)["rows"]) == s["meta"]["matches"]

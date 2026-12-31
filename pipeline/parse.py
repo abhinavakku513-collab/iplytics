@@ -41,6 +41,9 @@ def parse_match(raw, match_id):
         "toss_winner": team_name(info["toss"]["winner"]),
         "toss_decision": info["toss"]["decision"],
         "winner": team_name(winner) if winner else None,
+        "margin": margin(outcome),
+        "best_player": (info.get("player_of_match") or [None])[0],
+        "best_player_id": ids.get((info.get("player_of_match") or [None])[0]),
         "squads": {team_name(t): [(ids.get(p, p), p) for p in ps] for t, ps in info.get("players", {}).items()},
         "innings": [],
     }
@@ -51,25 +54,41 @@ def parse_match(raw, match_id):
     return match
 
 
+def margin(outcome):
+    by = outcome.get("by", {})
+    if "runs" in by:
+        text = f"by {by['runs']} run{'s' * (by['runs'] != 1)}"
+    elif "wickets" in by:
+        text = f"by {by['wickets']} wicket{'s' * (by['wickets'] != 1)}"
+    elif outcome.get("eliminator"):
+        text = "in a super over"
+    else:
+        text = ""
+    return text + (" (rain rule)" if outcome.get("method") == "D/L" else "")
+
+
 def parse_innings(innings, ids):
     out = {
         "team": team_name(innings["team"]),
         "runs": 0, "wickets": 0, "deliveries": 0, "fours": 0, "sixes": 0,
         "phase": {"powerplay": [0, 0], "middle": [0, 0], "death": [0, 0]},  # runs, legal balls
-        "batting": {}, "bowling": {},
+        "batting": {}, "bowling": {}, "legal_balls": 0,
+        "fielding": [],  # (player, "catches" | "stumpings")
     }
 
     def batter(name):
         return out["batting"].setdefault(ids.get(name, name), {
-            "name": name, "runs": 0, "balls": 0, "fours": 0, "sixes": 0, "out": False})
+            "name": name, "runs": 0, "balls": 0, "fours": 0, "sixes": 0, "out": False, "how_out": None,
+            "phase": [[0, 0], [0, 0], [0, 0]]})
 
     def bowler(name):
         return out["bowling"].setdefault(ids.get(name, name), {
-            "name": name, "runs": 0, "balls": 0, "wickets": 0})
+            "name": name, "runs": 0, "balls": 0, "wickets": 0, "phase": [[0, 0, 0], [0, 0, 0], [0, 0, 0]]})
 
     for over in innings.get("overs", []):
         n = over["over"]
-        phase = out["phase"]["powerplay" if n < 6 else "middle" if n < 15 else "death"]
+        part = 0 if n < 6 else 1 if n < 15 else 2
+        phase = out["phase"][("powerplay", "middle", "death")[part]]
         for ball in over["deliveries"]:
             runs, extras = ball["runs"], ball.get("extras", {})
             bat, bowl = batter(ball["batter"]), bowler(ball["bowler"])
@@ -80,6 +99,9 @@ def parse_innings(innings, ids):
             out["deliveries"] += 1
             phase[0] += runs["total"]
             phase[1] += legal
+            out["legal_balls"] += legal
+            bat["phase"][part][0] += runs["batter"]
+            bat["phase"][part][1] += "wides" not in extras
 
             bat["runs"] += runs["batter"]
             bat["balls"] += "wides" not in extras
@@ -91,11 +113,22 @@ def parse_innings(innings, ids):
 
             bowl["runs"] += runs["batter"] + extras.get("wides", 0) + extras.get("noballs", 0)
             bowl["balls"] += legal
+            spell = bowl["phase"][part]
+            spell[0] += runs["batter"] + extras.get("wides", 0) + extras.get("noballs", 0)
+            spell[1] += legal
 
             for wicket in ball.get("wickets", []):
                 if wicket["kind"] in NOT_OUT:
                     continue
-                batter(wicket["player_out"])["out"] = True
+                gone = batter(wicket["player_out"])
+                gone["out"], gone["how_out"] = True, wicket["kind"]
                 out["wickets"] += 1
-                bowl["wickets"] += wicket["kind"] not in NOT_BOWLERS_WICKET
+                credited = wicket["kind"] not in NOT_BOWLERS_WICKET
+                bowl["wickets"] += credited
+                spell[2] += credited
+                if wicket["kind"] == "caught and bowled":
+                    out["fielding"].append((ids.get(ball["bowler"], ball["bowler"]), "catches"))
+                elif wicket["kind"] in ("caught", "stumped"):
+                    what = "catches" if wicket["kind"] == "caught" else "stumpings"
+                    out["fielding"] += [(ids.get(f["name"], f["name"]), what) for f in wicket.get("fielders", []) if "name" in f]
     return out
