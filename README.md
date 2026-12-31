@@ -1,172 +1,54 @@
-#  IPLytics — IPL Analytics & Prediction Portal
+# IPLytics
 
-> A full-stack cricket intelligence platform built on 816 IPL matches (2008–2020), featuring interactive statistical dashboards and ML-powered match predictions.
+IPL statistics and predictions from every match since 2008, updated automatically.
 
-![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white)
-![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-ML-F7931E?style=flat-square&logo=scikit-learn&logoColor=white)
-![React](https://img.shields.io/badge/React-Vite-61DAFB?style=flat-square&logo=react&logoColor=white)
-![Power BI](https://img.shields.io/badge/Power%20BI-Dashboard-F2C811?style=flat-square&logo=powerbi&logoColor=black)
-![Dataset](https://img.shields.io/badge/Dataset-Kaggle%20IPL-20BEFF?style=flat-square&logo=kaggle&logoColor=white)
-![Matches](https://img.shields.io/badge/Matches-816-orange?style=flat-square)
-![Data Points](https://img.shields.io/badge/Data%20Points-193K%2B-gold?style=flat-square)
+**Live site:** [iplytics.vercel.app](https://iplytics.vercel.app)
 
----
+## What it shows
 
-## Preview
+- **Dashboard:** season totals, champions, toss results and key facts
+- **Teams:** every team that has played, season by season, and head-to-head records
+- **Players:** leaderboards, comparisons, and a searchable list of all players for any season
+- **Predict:** the chance of each team winning a match, and title chances for the next season
 
-![IPLytics Dashboard](./preview.png)
+## How it updates
 
----
+`.github/workflows/update-data.yml` downloads the latest scorecards from Cricsheet every night from March to June, and once a week in other months. It runs the tests, rebuilds every number, checks the result and saves it to `src/data/`.
 
-##  Machine Learning Models
+New seasons, teams, players and grounds appear without any code change. If a team is renamed, add the old and new names to `pipeline/names.py` so its history stays together. The job shows a warning when it sees a new team name.
 
-### Model 1 — Match Winner Prediction
-| Property | Details |
-|---|---|
-| Algorithm | Random Forest Classifier |
-| Input Features | Team 1, Team 2, Venue, Toss Winner, Toss Decision |
-| Output | Predicted Match Winner |
+Nothing changes on the site if matches go missing, a season is incomplete or the totals are not believable. The checks are in `pipeline/checks.py`.
 
-**Example:**
-```
-Input:  MI vs CSK | Venue: Wankhede | Toss: MI (bat)
-Output: Mumbai Indians 
-```
+## How the predictions work
 
----
+Each team has an Elo rating that moves after every result. A logistic regression combines the rating gap, form over the last five matches and the toss. Title chances come from simulating the season 20,000 times.
 
-### Model 2 — IPL Champion Prediction
-| Property | Details |
-|---|---|
-| Algorithm | Logistic Regression |
-| Input Features | Historical team performance, win statistics, season results |
-| Output | Champion probability for every team + `ipl_predictions.csv` |
+The accuracy shown on the Predict page comes from the last five finished seasons, each predicted using only earlier ones. On 2022-2026 it is about as good as a coin flip (50.3% of 362 matches). Player form and home advantage were also tried and did not help enough to keep. The model does not know about injuries, auctions or team line-ups.
 
-**Example:**
-```
-Season 2027 Predictions:
-MI    → 18.5%
-CSK   → 16.2%
-RCB   → 14.8%
-GT    → 11.3%
-```
-The output CSV (`ipl_predictions.csv`) is integrated directly into Power BI for visual reporting.
+## Run it
 
----
+Requires Node.js 22.12 or newer.
 
-##  Dashboard Sections
-
-| Section | What It Shows |
-|---|---|
-| **Home / Overview** | Total Matches, Runs, Wickets, IPL-wide KPIs |
-| **Orange Cap Analysis** | Top run scorers, season-wise batting performance |
-| **Purple Cap Analysis** | Top wicket takers, bowling analysis |
-| **Season Winners** | IPL champions across all seasons |
-| **Team Analysis** | Wins, win %, top batsmen & bowlers per team |
-| **Team Comparison** | Head-to-head stats between any two teams |
-| **Venue Analysis** | Match stats, avg runs, most successful teams per venue |
-| **Predictions** | Match winner prediction + Champion probability estimator |
-
----
-
-## Dataset
-
-**Source:** [Kaggle — IPL Dataset](https://www.kaggle.com/datasets/manasgarg/ipl)
-
-| File | Key Columns |
-|---|---|
-| `matches.csv` | Season, Team1, Team2, Venue, Toss Winner, Toss Decision, Winner |
-| `deliveries.csv` | Match ID, Batsman, Bowler, Runs, Wickets, Ball-by-ball data |
-
-Used for dashboard creation, statistical analysis, and ML model training.
-
----
-
-##  Tech Stack
-
-### Analytics & Visualization
-- **Power BI** — Interactive dashboards with DAX measures, slicers, KPI cards
-- **React + Vite** — Web frontend portal
-
-### Machine Learning & Data Processing
-- **Python** — Core programming language
-- **Pandas & NumPy** — Data wrangling and feature engineering
-- **Scikit-Learn** — ML model training (Random Forest, Logistic Regression)
-- **Joblib** — Model serialization and loading
-
----
-
-##  Project Structure
-
-```
-iplytics/
-├── src/
-│   ├── App.jsx              # Main React application
-│   └── main.jsx             # Entry point
-├── ml/
-│   ├── match_predictor.py   # Random Forest match winner model
-│   ├── champion_predictor.py # Logistic Regression champion model
-│   └── ipl_predictions.csv  # Model output (used in Power BI)
-├── data/
-│   ├── matches.csv          # IPL match-level data (2008–2020)
-│   └── deliveries.csv       # Ball-by-ball delivery data
-├── public/
-├── README.md
-└── package.json
-```
-
----
-
-##  Getting Started
-
-### Prerequisites
-- Node.js v18+
-- Python 3.10+
-
-### Frontend Setup
 ```bash
-git clone https://github.com/YOUR_USERNAME/iplytics.git
-cd iplytics
 npm install
 npm run dev
 ```
-Open [http://localhost:5173](http://localhost:5173)
 
-### ML Models Setup
+To rebuild the data (Python 3.11 or newer):
+
 ```bash
-pip install pandas numpy scikit-learn joblib
-python ml/match_predictor.py
-python ml/champion_predictor.py
+pip install -r requirements.txt
+python -m pytest
+python -m pipeline.update
 ```
 
----
+## Data notes
 
-##  Live Demo
+- Abandoned matches with no play are not in the data. Super overs decide the winner but do not count in player figures.
+- Old team names count towards today's team: Delhi Daredevils with Delhi Capitals, and Kings XI Punjab with Punjab Kings. Deccan Chargers and Sunrisers Hyderabad are separate teams.
 
-  [iplytics.vercel.app](https://iplytics.vercel.app)
+Contains information from [Cricsheet](https://cricsheet.org), made available under the [ODC Attribution License](https://opendatacommons.org/licenses/by/1-0/).
 
----
+## Author
 
-##  Roadmap
-
-- [x] Power BI analytics dashboard
-- [x] Match winner prediction (Random Forest)
-- [x] Champion probability prediction (Logistic Regression)
-- [x] React web portal
-- [ ] Streamlit integration for ML model UI
-- [ ] Player performance prediction
-- [ ] Live IPL data integration
-
----
-
-##  Author
-
-**Abhinav**
-B.Tech CSE (Cyber Security) — SRMIST
-GitHub:[@abhinavakku513-collab](https://github.com/abhinavakku513-collab)
-
----
-
-##  License
-
-[MIT](./LICENSE)
+KA Abhinav, B.Tech CSE (Cyber Security), SRMIST. GitHub: [@abhinavakku513-collab](https://github.com/abhinavakku513-collab)

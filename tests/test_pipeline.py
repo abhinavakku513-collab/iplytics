@@ -1,0 +1,131 @@
+import json
+from datetime import date
+
+import pytest
+
+from pipeline import checks, model, parse, stats, update
+from pipeline.names import team_name, venue_name
+from tests.sample import ball, match, season_zip
+
+
+def one(deliveries, **kw):
+    kw.setdefault("players", {"A": ["X", "Z"], "B": ["Y"]})
+    return parse.parse_match(match(innings=[{"team": "A", "overs": [{"over": 0, "deliveries": deliveries}]}], **kw), "1")
+
+
+def test_extras_are_charged_correctly():
+    m = one([ball("X", "Y", 4), ball("X", "Y", extras={"wides": 1}), ball("X", "Y", 1, extras={"noballs": 1}),
+             ball("X", "Y", extras={"legbyes": 2})])
+    i = m["innings"][0]
+    assert i["runs"] == 9
+    assert (i["batting"]["X"]["runs"], i["batting"]["X"]["balls"]) == (5, 3)
+    assert (i["bowling"]["Y"]["runs"], i["bowling"]["Y"]["balls"]) == (7, 2)
+
+
+def test_all_run_four_is_not_a_boundary():
+    b = ball("X", "Y", 4)
+    b["runs"]["non_boundary"] = True
+    assert one([b])["innings"][0]["fours"] == 0
+
+
+def test_who_gets_the_wicket():
+    i = one([ball("X", "Y", wickets=[{"kind": "run out", "player_out": "Z"}]),
+             ball("X", "Y", wickets=[{"kind": "caught", "player_out": "X"}]),
+             ball("X", "Y", wickets=[{"kind": "retired hurt", "player_out": "X"}])])["innings"][0]
+    assert i["wickets"] == 2
+    assert i["bowling"]["Y"]["wickets"] == 1
+    assert i["batting"]["Z"]["out"]
+
+
+def test_super_over_decides_winner_but_not_figures():
+    raw = match(winner=None, innings=[{"team": "A", "overs": [{"over": 0, "deliveries": [ball("X", "Y", 1)]}]},
+                                      {"team": "A", "super_over": True, "overs": [{"over": 0, "deliveries": [ball("X", "Y", 6)]}]}],
+                outcome={"result": "tie", "eliminator": "B"})
+    m = parse.parse_match(raw, "1")
+    assert m["winner"] == "B"
+    assert m["innings"][0]["batting"]["X"]["runs"] == 1 and len(m["innings"]) == 1
+
+
+def test_old_names_join_and_new_names_pass():
+    assert team_name("Delhi Daredevils") == "Delhi Capitals"
+    assert team_name("Kochi Whales") == "Kochi Whales"
+    assert venue_name("M.Chinnaswamy Stadium") == venue_name("M Chinnaswamy Stadium, Bengaluru")
+    assert venue_name("Feroz Shah Kotla") == venue_name("Arun Jaitley Stadium, Delhi")
+
+
+def test_player_who_was_never_out_has_no_average():
+    table = stats.one_table([one([ball("X", "Y", 30)])], {})
+    row = dict(zip(stats.BAT_COLUMNS, table["batting"][0]))
+    assert row["average"] is None and row["highest"] == "30*"
+
+
+def test_same_name_different_people_stay_apart():
+    m = one([ball("X", "Y", 1)], players={"A": ["X"], "B": ["Y"]}, registry={"people": {"X": "id1", "Y": "id2"}})
+    m2 = one([ball("X", "Y", 2)], players={"A": ["X"], "B": ["Y"]}, registry={"people": {"X": "id3", "Y": "id2"}})
+    rows = stats.one_table([m, m2], stats.latest_names([m, m2]))["batting"]
+    assert sorted(r[4] for r in rows if r[0].startswith("X")) == [1, 2]
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("d")
+    z = season_zip(folder / "a.zip", last=2012)
+    ms = parse.read_zip(z)
+    return ms, *stats.build(ms), model.build(ms)
+
+
+def test_full_build_passes_its_checks(built):
+    _, s, p, m = built
+    assert checks.problems(s, p, m) == []
+    assert m["next_season"] == 2013 and not m["season_started"]
+
+
+def test_chances_do_not_depend_on_team_order(built):
+    ms, *_ = built
+    rows, ratings, _ = model.training_rows(ms)
+    fitted = model.fit(rows)
+    ab = fitted.predict_proba([ratings.features("Mumbai Indians", "Chennai Super Kings", "Mumbai Indians", "Mumbai Indians")])[0]
+    ba = fitted.predict_proba([ratings.features("Chennai Super Kings", "Mumbai Indians", "Mumbai Indians", "Mumbai Indians")])[0]
+    assert ab[1] == pytest.approx(ba[0])
+
+
+def test_model_never_sees_the_future(built):
+    ms, *_ = built
+    rows, *_ = model.training_rows(ms)
+    early, *_ = model.training_rows([m for m in ms if m["season"] < 2011])
+    assert rows[: len(early)] == early
+
+
+def test_impossible_totals_are_refused(built):
+    _, s, p, m = built
+    wrong = json.loads(json.dumps(s))
+    wrong["seasons"][0]["avg_runs_per_match"] = 1179.8
+    assert any("runs per match" in x for x in checks.problems(wrong, p, m))
+
+
+def test_missing_matches_keep_the_old_data(tmp_path):
+    out = tmp_path / "out"
+    assert update.run(season_zip(tmp_path / "a.zip"), out, date(2026, 1, 1)) == 0
+    before = (out / "stats.json").read_text()
+    assert update.run(season_zip(tmp_path / "b.zip", drop=5), out, date(2026, 1, 2)) == 1
+    assert (out / "stats.json").read_text() == before
+
+
+def test_new_season_is_picked_up_while_it_is_being_played(tmp_path):
+    out = tmp_path / "out"
+    update.run(season_zip(tmp_path / "a.zip"), out, date(2026, 1, 1))
+    assert update.run(season_zip(tmp_path / "b.zip", last=2011, last_matches=3, final=False), out, date(2026, 1, 2)) == 0
+    s, m = json.loads((out / "stats.json").read_text()), json.loads((out / "model.json").read_text())
+    assert s["meta"]["last_season"] == 2011 and not s["meta"]["season_complete"]
+    assert s["seasons"][-1]["champion"] is None
+    assert m["next_season"] == 2011 and m["season_started"]
+
+
+def test_quiet_weeks_change_nothing_but_the_monthly_check_does(tmp_path):
+    out, z = tmp_path / "out", season_zip(tmp_path / "a.zip")
+    update.run(z, out, date(2026, 1, 1))
+    before = (out / "stats.json").read_text()
+    update.run(z, out, date(2026, 1, 8))
+    assert (out / "stats.json").read_text() == before
+    update.run(z, out, date(2026, 1, 30))
+    assert json.loads((out / "stats.json").read_text())["meta"]["checked"] == "2026-01-30"

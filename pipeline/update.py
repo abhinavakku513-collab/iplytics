@@ -1,0 +1,88 @@
+"""Downloads IPL scorecards, rebuilds every number and saves it for the site.
+
+    python -m pipeline.update                 download the latest data
+    python -m pipeline.update --zip FILE      use a file you already have
+"""
+
+import argparse
+import json
+import sys
+import tempfile
+import urllib.request
+from datetime import date, datetime, timezone
+from pathlib import Path
+
+from . import checks, model, parse, stats
+
+URL = "https://cricsheet.org/downloads/ipl_json.zip"
+OUT = Path(__file__).resolve().parent.parent / "src" / "data"
+RECHECK_DAYS = 28
+
+
+def save(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
+def load(path):
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def download(folder):
+    target = Path(folder) / "ipl_json.zip"
+    request = urllib.request.Request(URL, headers={"User-Agent": "IPLytics (github.com/abhinavakku513-collab/iplytics)"})
+    with urllib.request.urlopen(request, timeout=120) as reply:
+        target.write_bytes(reply.read())
+    return target
+
+
+def run(zip_path, out=OUT, today=None):
+    """Returns 0 when the saved data is good, 1 when the new data was refused."""
+    today = today or datetime.now(timezone.utc).date()
+    matches = parse.read_zip(zip_path)
+    if not matches:
+        print("No matches in the file. Nothing was changed.")
+        return 1
+    new_stats, new_players = stats.build(matches)
+    new_model = model.build(matches)
+    old = load(out / "stats.json")
+
+    bad = checks.problems(new_stats, new_players, new_model, old)
+    if bad:
+        print("The new data was refused. Nothing was changed.")
+        for line in bad:
+            print(f"::error::{line}")
+        return 1
+    for line in checks.new_team_notes(new_stats, old):
+        print(f"::warning::{line}")
+
+    # The check date is saved about once a month even without new matches. It is shown on the site, and
+    # GitHub switches off scheduled jobs in public repositories that see no commits for 60 days.
+    checked = old["meta"]["checked"] if old else None
+    unchanged = old and {k: v for k, v in old["meta"].items() if k != "checked"} == new_stats["meta"] and \
+        {k: v for k, v in old.items() if k != "meta"} == {k: v for k, v in json.loads(json.dumps(new_stats)).items() if k != "meta"}
+    if unchanged and (today - date.fromisoformat(checked)).days < RECHECK_DAYS:
+        print(f"No new matches since {new_stats['meta']['last_match']}.")
+        return 0
+    new_stats["meta"]["checked"] = today.isoformat()
+    out.mkdir(parents=True, exist_ok=True)
+    save(out / "stats.json", new_stats)
+    save(out / "players.json", new_players)
+    save(out / "model.json", new_model)
+    m = new_stats["meta"]
+    print(f"Saved {m['matches']} matches, {m['players']} players, {m['first_season']} to {m['last_match']}.")
+    print(f"Model test: {new_model['test']}")
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--zip", type=Path)
+    args = parser.parse_args()
+    if args.zip:
+        return run(args.zip)
+    with tempfile.TemporaryDirectory() as folder:
+        return run(download(folder))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

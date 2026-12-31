@@ -1,0 +1,51 @@
+name: Update IPL data
+
+# Every night in the IPL months, once a week otherwise. The site changes only if the tests and checks pass.
+on:
+  schedule:
+    - cron: "47 21 * 3-6 *"
+    - cron: "47 21 * 1,2,7-12 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: update-data
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install packages
+        run: python -m pip install --quiet -r requirements.txt
+
+      - name: Run the tests
+        run: python -m pytest -q
+
+      - name: Download, rebuild and check
+        run: python -m pipeline.update
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Check that the site still builds
+        run: npm ci && npm run build
+
+      - name: Save the new data
+        run: |
+          git add src/data
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git config user.name "KA Abhinav"
+          git config user.email "268214940+abhinavakku513-collab@users.noreply.github.com"
+          git commit -m "Update IPL data"
+          git push
